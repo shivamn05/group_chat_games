@@ -163,4 +163,25 @@ public final class Database {
         } catch (java.io.IOException e) { throw new IllegalStateException(e); }
         return result;
     }
+
+    public static String personalResults(long chatId, long telegramId) {
+        StringBuilder result = new StringBuilder("📝 Your recent results\n");
+        try (Connection c = connect(chatId); PreparedStatement p = c.prepareStatement("SELECT game, puzzle_date, score, guesses, categories_solved, mistakes, is_win FROM daily_submissions d JOIN players pl ON pl.id=d.player_id WHERE pl.telegram_user_id=? AND d.status='valid' ORDER BY puzzle_date DESC, submitted_at DESC LIMIT 20")) {
+            p.setLong(1, telegramId);
+            try (ResultSet rs = p.executeQuery()) {
+                int count = 0;
+                while (rs.next()) {
+                    count++;
+                    String game = rs.getString("game");
+                    result.append(rs.getString("puzzle_date")).append(" — ").append(game).append(": ");
+                    if ("wordle".equals(game)) result.append(rs.getBoolean("is_win") ? rs.getInt("guesses") + " guesses" : "did not solve");
+                    else if ("connections".equals(game)) result.append(rs.getInt("categories_solved")).append(" categories, ").append(rs.getInt("mistakes")).append(" mistakes");
+                    else result.append(rs.getInt("score")).append(" points");
+                    result.append("\n");
+                }
+                if (count == 0) result.append("No results yet.");
+            }
+        } catch (SQLException e) { throw new IllegalStateException(e); }
+        return result.toString();
+    }
 }

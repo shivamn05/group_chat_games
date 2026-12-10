@@ -64,6 +64,19 @@ public class GameBot extends TelegramLongPollingBot {
             send(chatId, "Paste your copied Wordle, Connections, Krillion, or Chainle result here.");
             return;
         }
+        if (text.equalsIgnoreCase("/help") || text.contains("Help")) {
+            send(chatId, "Use Submit to paste a copied game result. Use Today's Leaderboards or Weekly Rankings to view standings. Use Change Username to update your display name.");
+            return;
+        }
+        if (text.equalsIgnoreCase("/setname") || text.contains("Change Username")) {
+            awaitingName.put(chatId + ":" + id, true);
+            send(chatId, "Enter your new leaderboard username.");
+            return;
+        }
+        if (text.equalsIgnoreCase("/me") || text.contains("My Results")) {
+            send(chatId, Database.personalResults(chatId, id));
+            return;
+        }
         if (text.equalsIgnoreCase("/today") || text.contains("Today's Leaderboards")) { send(chatId, RankingService.today(chatId)); return; }
         if (text.equalsIgnoreCase("/weekly") || text.contains("Weekly Rankings")) { send(chatId, RankingService.weekly(chatId)); return; }
         if (msg.getChat().isUserChat() && !text.startsWith("/")) {
@@ -77,9 +90,7 @@ public class GameBot extends TelegramLongPollingBot {
             } catch (IllegalArgumentException e) { send(chatId, e.getMessage()); }
             return;
         }
-        if (text.equalsIgnoreCase("/help")) send(chatId, "Use the menu to submit a game result, view today's leaderboards, see weekly rankings, or review your results.");
-        else if (text.equalsIgnoreCase("/setname") || text.equalsIgnoreCase("Change Username")) { awaitingName.put(chatId + ":" + id, true); send(chatId, "Enter your new leaderboard username."); }
-        else if (text.equalsIgnoreCase("/cancel")) { awaitingName.remove(chatId + ":" + id); sendMenu(chatId, "Cancelled."); }
+        if (text.equalsIgnoreCase("/cancel")) { awaitingName.remove(chatId + ":" + id); sendMenu(chatId, "Cancelled."); }
         else if (Database.hasPlayer(chatId, id)) sendMenu(chatId, "Please choose an option from the menu.");
         else { awaitingName.put(chatId + ":" + id, true); send(chatId, "Please choose your leaderboard username first."); }
     }
