@@ -60,12 +60,15 @@ public class GameBot extends TelegramLongPollingBot {
             }
             return;
         }
-        if (text.equalsIgnoreCase("/submit") || text.equalsIgnoreCase("/wordle") || text.equalsIgnoreCase("/connections") || text.equalsIgnoreCase("/krillion") || text.equalsIgnoreCase("/chainle") || text.equalsIgnoreCase("Submit Wordle") || text.equalsIgnoreCase("Submit Connections") || text.equalsIgnoreCase("Submit Krillion") || text.equalsIgnoreCase("Submit Chainle")) {
-            send(chatId, "Paste your copied Wordle, Connections, Krillion, or Chainle result here.");
+        if (text.equalsIgnoreCase("/submit") || text.equalsIgnoreCase("/wordle") || text.equalsIgnoreCase("/connections") || text.equalsIgnoreCase("/krillion") || text.equalsIgnoreCase("/chainle") || isGameMenuButton(text)) {
+            String requestedGame = gameFromMenuButton(text);
+            send(chatId, requestedGame == null
+                    ? "Paste your copied Wordle, Connections, Krillion, or Chainle result here."
+                    : "Paste your copied " + requestedGame + " result here.");
             return;
         }
         if (text.equalsIgnoreCase("/help") || text.contains("Help")) {
-            send(chatId, "Use Submit to paste a copied game result. Use Today's Leaderboards or Weekly Rankings to view standings. Use Change Username to update your display name.");
+            send(chatId, "\u2699\uFE0F Menu options \u2699\uFE0F\n\nGame submission:\npaste a copied game result \uD83D\uDC7E\n\nToday's Leaderboards:\nwho's winning today \uD83C\uDFC6 \n\nWeekly Rankings:\nwho gets a free dinner on sunday \uD83D\uDE0B\n\nMy results:\nhow did you fare today \uD83E\uDD28\n\nChange Username:\nupdate your display name \uD83E\uDEAA");
             return;
         }
         if (text.equalsIgnoreCase("/setname") || text.contains("Change Username")) {
@@ -117,5 +120,17 @@ public class GameBot extends TelegramLongPollingBot {
         KeyboardRow row = new KeyboardRow(); 
         for (String label : labels) row.add(label); 
         return row; 
+    }
+
+    private boolean isGameMenuButton(String text) {
+        return gameFromMenuButton(text) != null;
+    }
+
+    private String gameFromMenuButton(String text) {
+        if (text.equals("🟩 Wordle") || text.equalsIgnoreCase("Submit Wordle")) return "Wordle";
+        if (text.equals("🟪 Connections") || text.equalsIgnoreCase("Submit Connections")) return "Connections";
+        if (text.equals("🦐 Krillion") || text.equalsIgnoreCase("Submit Krillion")) return "Krillion";
+        if (text.equals("🔗 Chainle") || text.equalsIgnoreCase("Submit Chainle")) return "Chainle";
+        return null;
     }
 }
