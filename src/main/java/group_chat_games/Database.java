@@ -1,0 +1,166 @@
+package group_chat_games;
+
+import java.sql.*;
+import java.nio.file.Path;
+
+public final class Database {
+    private static final Path DATABASE_DIRECTORY = Path.of("databases");
+
+    private Database() {}
+
+    public static void initialize(long chatId) {
+        try {
+            java.nio.file.Files.createDirectories(DATABASE_DIRECTORY);
+        } catch (java.io.IOException e) {
+            throw new IllegalStateException("Could not create database directory", e);
+        }
+        try (Connection c = DriverManager.getConnection(databaseUrl(chatId)); Statement s = c.createStatement()) {
+            s.executeUpdate("PRAGMA foreign_keys = ON");
+            s.executeUpdate("""
+                CREATE TABLE IF NOT EXISTS players (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    telegram_user_id INTEGER NOT NULL UNIQUE,
+                    username TEXT NOT NULL,
+                    telegram_username TEXT,
+                    chat_type TEXT NOT NULL DEFAULT 'group',
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL,
+                    is_active INTEGER NOT NULL DEFAULT 1
+                )
+                """);
+            s.executeUpdate("""
+                CREATE TABLE IF NOT EXISTS games (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    code TEXT NOT NULL UNIQUE,
+                    name TEXT NOT NULL,
+                    is_active INTEGER NOT NULL DEFAULT 1
+                )
+                """);
+            s.executeUpdate("""
+                CREATE TABLE IF NOT EXISTS daily_submissions (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    player_id INTEGER NOT NULL REFERENCES players(id),
+                    game TEXT NOT NULL REFERENCES games(code),
+                    puzzle_date TEXT NOT NULL,
+                    puzzle_number INTEGER NOT NULL,
+                    score INTEGER,
+                    guesses INTEGER,
+                    categories_solved INTEGER,
+                    mistakes INTEGER,
+                    is_win INTEGER,
+                    submitted_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL,
+                    raw_submission TEXT,
+                    status TEXT NOT NULL DEFAULT 'valid',
+                    UNIQUE(player_id, game, puzzle_date)
+                )
+                """);
+            s.executeUpdate("CREATE TABLE IF NOT EXISTS weekly_game_points (id INTEGER PRIMARY KEY AUTOINCREMENT, player_id INTEGER NOT NULL REFERENCES players(id), game TEXT NOT NULL, week_start TEXT NOT NULL, points INTEGER NOT NULL, calculated_at TEXT NOT NULL, UNIQUE(player_id, game, week_start))");
+            s.executeUpdate("CREATE TABLE IF NOT EXISTS weekly_rankings (id INTEGER PRIMARY KEY AUTOINCREMENT, player_id INTEGER NOT NULL REFERENCES players(id), week_start TEXT NOT NULL, total_points INTEGER NOT NULL, rank INTEGER NOT NULL, announced_at TEXT, UNIQUE(player_id, week_start))");
+            s.executeUpdate("CREATE TABLE IF NOT EXISTS admin_actions (id INTEGER PRIMARY KEY AUTOINCREMENT, admin_id INTEGER NOT NULL, action_type TEXT NOT NULL, target_id INTEGER, reason TEXT, created_at TEXT NOT NULL)");
+            addColumnIfMissing(s, "players", "chat_type", "TEXT NOT NULL DEFAULT 'group'");
+            addColumnIfMissing(s, "daily_submissions", "puzzle_number", "INTEGER NOT NULL DEFAULT 0");
+            try (PreparedStatement p = c.prepareStatement("INSERT OR IGNORE INTO games(code, name) VALUES (?, ?)")) {
+                String[][] games = {{"wordle", "NYT Wordle"}, {"connections", "NYT Connections"}, {"krillion", "Krillion"}, {"chainle", "Chainle"}};
+                for (String[] game : games) { p.setString(1, game[0]); p.setString(2, game[1]); p.addBatch(); }
+                p.executeBatch();
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException("Could not initialize database", e);
+        }
+    }
+
+    private static void addColumnIfMissing(Statement s, String table, String column, String definition) throws SQLException {
+        try { s.executeUpdate("ALTER TABLE " + table + " ADD COLUMN " + column + " " + definition); }
+        catch (SQLException e) { if (!e.getMessage().toLowerCase().contains("duplicate column")) throw e; }
+    }
+
+    private static String databaseUrl(long chatId) {
+        // Telegram chat IDs are numeric; String.valueOf prevents path injection.
+        return "jdbc:sqlite:" + DATABASE_DIRECTORY.resolve("chat_" + chatId + ".db");
+    }
+
+    public static Connection connect(long chatId) throws SQLException {
+        initializeIfNeeded(chatId);
+        return DriverManager.getConnection(databaseUrl(chatId));
+    }
+
+    private static final java.util.Set<Long> initializedChats = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    private static void initializeIfNeeded(long chatId) {
+        if (!initializedChats.contains(chatId)) {
+            initialize(chatId);
+            initializedChats.add(chatId);
+        }
+    }
+
+    public static boolean hasPlayer(long chatId, long telegramId) {
+        try (Connection c = connect(chatId); PreparedStatement p = c.prepareStatement("SELECT 1 FROM players WHERE telegram_user_id = ?")) {
+            p.setLong(1, telegramId);
+            return p.executeQuery().next();
+        } catch (SQLException e) { throw new IllegalStateException(e); }
+    }
+
+    public static void createPlayer(long chatId, long id, String name, String telegramUsername) {
+        createPlayer(chatId, id, name, telegramUsername, "group");
+    }
+
+    public static void createPlayer(long chatId, long id, String name, String telegramUsername, String chatType) {
+        name = normalizeName(name);
+        String now = BusinessTime.nowUtc().toString();
+        try (Connection c = connect(chatId); PreparedStatement existing = c.prepareStatement("SELECT 1 FROM players WHERE lower(username) = lower(?)")) {
+            existing.setString(1, name);
+            if (existing.executeQuery().next()) throw new IllegalArgumentException("That leaderboard name is already in use in this chat.");
+        } catch (SQLException e) { throw new IllegalStateException(e); }
+        try (Connection c = connect(chatId); PreparedStatement p = c.prepareStatement("INSERT INTO players(telegram_user_id, username, telegram_username, chat_type, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)")) {
+            p.setLong(1, id); p.setString(2, name); p.setString(3, telegramUsername); p.setString(4, chatType); p.setString(5, now); p.setString(6, now); p.executeUpdate();
+        } catch (SQLException e) { if (e.getMessage().contains("UNIQUE")) throw new IllegalArgumentException("You are already registered in this chat."); throw new IllegalStateException(e); }
+    }
+
+    public static void updatePlayerName(long chatId, long id, String name) {
+        name = normalizeName(name);
+        try (Connection c = connect(chatId); PreparedStatement p = c.prepareStatement("UPDATE players SET username = ?, updated_at = ? WHERE telegram_user_id = ?")) {
+            p.setString(1, name); p.setString(2, BusinessTime.nowUtc().toString()); p.setLong(3, id);
+            if (p.executeUpdate() == 0) throw new IllegalArgumentException("You are not registered in this chat.");
+        } catch (SQLException e) { throw new IllegalStateException(e); }
+    }
+
+    private static String normalizeName(String name) {
+        String clean = name == null ? "" : name.trim().replaceAll("[\\r\\n\\t]", " ");
+        if (clean.isBlank() || clean.length() > 32) throw new IllegalArgumentException("Choose a name between 1 and 32 characters.");
+        return clean;
+    }
+
+    public static void saveSubmission(long chatId, long telegramId, GameSubmission sub) {
+        String now = BusinessTime.nowUtc().toString();
+        String sql = "INSERT INTO daily_submissions(player_id, game, puzzle_date, puzzle_number, score, guesses, categories_solved, mistakes, is_win, submitted_at, updated_at, raw_submission) " +
+                "SELECT id, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ? FROM players WHERE telegram_user_id = ?";
+        try (Connection c = connect(chatId); PreparedStatement p = c.prepareStatement(sql)) {
+            p.setString(1, sub.game()); p.setString(2, sub.puzzleDate().toString()); p.setInt(3, sub.puzzleNumber());
+            if (sub.score() == null) p.setNull(4, Types.INTEGER); else p.setInt(4, sub.score());
+            if (sub.guesses() == null) p.setNull(5, Types.INTEGER); else p.setInt(5, sub.guesses());
+            if (sub.categoriesSolved() == null) p.setNull(6, Types.INTEGER); else p.setInt(6, sub.categoriesSolved());
+            if (sub.mistakes() == null) p.setNull(7, Types.INTEGER); else p.setInt(7, sub.mistakes());
+            p.setBoolean(8, sub.win()); p.setString(9, now); p.setString(10, now); p.setString(11, sub.rawText()); p.setLong(12, telegramId);
+            if (p.executeUpdate() == 0) throw new IllegalStateException("You are not registered in this chat.");
+        } catch (SQLException e) {
+            if (e.getMessage().contains("UNIQUE")) throw new IllegalArgumentException("You already submitted this game today.");
+            throw new IllegalStateException(e);
+        }
+    }
+
+    public static java.util.List<Long> groupChatsForPlayer(long telegramId) {
+        java.util.List<Long> result = new java.util.ArrayList<>();
+        try (var paths = java.nio.file.Files.list(DATABASE_DIRECTORY)) {
+            paths.filter(p -> p.getFileName().toString().startsWith("chat_") && p.toString().endsWith(".db")).forEach(path -> {
+                try {
+                    long chatId = Long.parseLong(path.getFileName().toString().replace("chat_", "").replace(".db", ""));
+                    try (Connection c = DriverManager.getConnection(databaseUrl(chatId)); PreparedStatement p = c.prepareStatement("SELECT 1 FROM players WHERE telegram_user_id = ? AND chat_type IN ('group', 'supergroup')")) {
+                        p.setLong(1, telegramId); if (p.executeQuery().next()) result.add(chatId);
+                    }
+                } catch (Exception ignored) { }
+            });
+        } catch (java.io.IOException e) { throw new IllegalStateException(e); }
+        return result;
+    }
+}

@@ -7,14 +7,13 @@ import org.telegram.telegrambots.updatesreceivers.DefaultBotSession;
 
 public class Main {
     public static void main(String[] args) throws TelegramApiException {
-
         // API token reading
         Dotenv dotenv = Dotenv.configure().ignoreIfMissing().load();
-        String token = dotenv.get("API_TOKEN");
-        System.out.println("Loaded token successfully!");
+        String token = dotenv.get("TELEGRAM_BOT_TOKEN", dotenv.get("API_TOKEN"));
+        if (token == null || token.isBlank()) throw new IllegalStateException("Set TELEGRAM_BOT_TOKEN in .env or the environment");
 
         // instantiating GameBot
         TelegramBotsApi botsApi = new TelegramBotsApi(DefaultBotSession.class);
-        botsApi.registerBot(new GameBot());
+        botsApi.registerBot(new GameBot(token));
     }
 }
