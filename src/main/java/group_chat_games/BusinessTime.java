@@ -12,6 +12,19 @@ public final class BusinessTime {
         return LocalDate.now(ZONE);
     }
 
+    /**
+     * Puzzle date for a game. Wordle and Connections reset at midnight;
+     * Krillion and Chainle reset at 13:00 Singapore time.
+     */
+    public static LocalDate puzzleDate(String game) {
+        ZonedDateTime now = ZonedDateTime.now(ZONE);
+        if (("krillion".equals(game) || "chainle".equals(game))
+                && now.toLocalTime().isBefore(java.time.LocalTime.of(13, 0))) {
+            return now.toLocalDate().minusDays(1);
+        }
+        return now.toLocalDate();
+    }
+
     public static LocalDate weekStart(LocalDate date) {
         return date.with(java.time.temporal.TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
     }

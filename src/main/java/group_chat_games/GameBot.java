@@ -12,6 +12,8 @@ import org.telegram.telegrambots.meta.api.objects.replykeyboard.buttons.Keyboard
 public class GameBot extends TelegramLongPollingBot {
     private final String token;
     private final Map<String, Boolean> awaitingName = new ConcurrentHashMap<>();
+    private final Map<String, GameSubmission> pendingSubmissions = new ConcurrentHashMap<>();
+    private final Map<String, String> expectedSubmissionGames = new ConcurrentHashMap<>();
     private final Map<Long, Long> lastRequest = new ConcurrentHashMap<>();
 
     public GameBot(String token) { this.token = token; }
@@ -34,6 +36,7 @@ public class GameBot extends TelegramLongPollingBot {
         long chatId = msg.getChatId();
         long id = user.getId();
         String text = msg.getText().trim();
+        String conversationKey = chatId + ":" + id;
         long now = System.currentTimeMillis();
         Long previous = lastRequest.put(id, now);
         if (previous != null && now - previous < 500) return;
@@ -60,8 +63,24 @@ public class GameBot extends TelegramLongPollingBot {
             }
             return;
         }
+        if (isConfirm(text)) {
+            confirmSubmission(chatId, id, conversationKey);
+            return;
+        }
+        if (isCancel(text) && pendingSubmissions.containsKey(conversationKey)) {
+            pendingSubmissions.remove(conversationKey);
+            expectedSubmissionGames.remove(conversationKey);
+            sendMenu(chatId, "Submission cancelled.");
+            return;
+        }
         if (text.equalsIgnoreCase("/submit") || text.equalsIgnoreCase("/wordle") || text.equalsIgnoreCase("/connections") || text.equalsIgnoreCase("/krillion") || text.equalsIgnoreCase("/chainle") || isGameMenuButton(text)) {
             String requestedGame = gameFromMenuButton(text);
+            if (requestedGame != null) expectedSubmissionGames.put(conversationKey, requestedGame.toLowerCase());
+            else if (text.equalsIgnoreCase("/wordle")) expectedSubmissionGames.put(conversationKey, "wordle");
+            else if (text.equalsIgnoreCase("/connections")) expectedSubmissionGames.put(conversationKey, "connections");
+            else if (text.equalsIgnoreCase("/krillion")) expectedSubmissionGames.put(conversationKey, "krillion");
+            else if (text.equalsIgnoreCase("/chainle")) expectedSubmissionGames.put(conversationKey, "chainle");
+            else expectedSubmissionGames.remove(conversationKey);
             send(chatId, requestedGame == null
                     ? "Paste your copied Wordle, Connections, Krillion, or Chainle result here."
                     : "Paste your copied " + requestedGame + " result here.");
@@ -84,12 +103,19 @@ public class GameBot extends TelegramLongPollingBot {
         if (text.equalsIgnoreCase("/weekly") || text.contains("Weekly Rankings")) { send(chatId, RankingService.weekly(chatId)); return; }
         if (msg.getChat().isUserChat() && !text.startsWith("/")) {
             try {
+                String expectedGame = expectedSubmissionGames.get(conversationKey);
+                String detectedGame = SubmissionParser.detectGame(msg.getText());
+                if (expectedGame != null && detectedGame != null && !expectedGame.equals(detectedGame)) {
+                    send(chatId, "Wrong game. Please paste a " + displayGame(expectedGame) + " result, or choose the correct game button.");
+                    return;
+                }
                 GameSubmission submission = SubmissionParser.parse(msg.getText());
-                var groupChats = Database.groupChatsForPlayer(id);
-                if (groupChats.isEmpty()) { send(chatId, "Your result was read, but you are not registered in any group. Send /start in each group where you want to participate."); return; }
-                int saved = 0;
-                for (long groupChat : groupChats) { Database.saveSubmission(groupChat, id, submission); saved++; }
-                send(chatId, "Saved your " + submission.game() + " result to " + saved + " group ranking(s).");
+                if (expectedGame != null && !expectedGame.equals(submission.game())) {
+                    send(chatId, "Wrong game. Please paste a " + displayGame(expectedGame) + " result, or choose the correct game button.");
+                    return;
+                }
+                pendingSubmissions.put(conversationKey, submission);
+                sendConfirmation(chatId, submission);
             } catch (IllegalArgumentException e) { send(chatId, e.getMessage()); }
             return;
         }
@@ -120,6 +146,52 @@ public class GameBot extends TelegramLongPollingBot {
         KeyboardRow row = new KeyboardRow(); 
         for (String label : labels) row.add(label); 
         return row; 
+    }
+
+    private boolean isConfirm(String text) { return "✅ Confirm".equals(text); }
+    private boolean isCancel(String text) { return "❌ Cancel".equals(text) || "/cancel".equalsIgnoreCase(text); }
+
+    private String displayGame(String game) {
+        return switch (game) {
+            case "wordle" -> "Wordle";
+            case "connections" -> "Connections";
+            case "krillion" -> "Krillion";
+            case "chainle" -> "Chainle";
+            default -> "the selected game";
+        };
+    }
+
+    private void sendConfirmation(long chatId, GameSubmission submission) {
+        String result = switch (submission.game()) {
+            case "wordle" -> submission.win() ? submission.guesses() + " guesses" : "Did not solve";
+            case "connections" -> submission.categoriesSolved() + " categories, " + submission.mistakes() + " mistakes";
+            default -> submission.score() + " points";
+        };
+        ReplyKeyboardMarkup keyboard = new ReplyKeyboardMarkup();
+        keyboard.setResizeKeyboard(true);
+        keyboard.setOneTimeKeyboard(true);
+        keyboard.setKeyboard(java.util.List.of(row("✅ Confirm", "❌ Cancel")));
+        try {
+            execute(SendMessage.builder().chatId(String.valueOf(chatId))
+                    .text("I found:\n\nGame: " + submission.game() + "\nPuzzle: #" + submission.puzzleNumber() + "\nResult: " + result + "\nDate: " + submission.puzzleDate() + "\n\nSave this result?")
+                    .replyMarkup(keyboard).build());
+        } catch (Exception e) { System.err.println("Could not send confirmation: " + e.getMessage()); }
+    }
+
+    private void confirmSubmission(long chatId, long telegramId, String conversationKey) {
+        GameSubmission submission = pendingSubmissions.remove(conversationKey);
+        if (submission == null) { send(chatId, "There is no pending submission to confirm."); return; }
+        expectedSubmissionGames.remove(conversationKey);
+        try {
+            var groupChats = Database.groupChatsForPlayer(telegramId);
+            if (groupChats.isEmpty()) {
+                send(chatId, "Your result was read, but you are not registered in any group. Send /start in each group where you want to participate.");
+                return;
+            }
+            int saved = 0;
+            for (long groupChat : groupChats) { Database.saveSubmission(groupChat, telegramId, submission); saved++; }
+            sendMenu(chatId, "Saved your " + submission.game() + " result to " + saved + " group ranking(s).");
+        } catch (IllegalArgumentException e) { send(chatId, e.getMessage()); }
     }
 
     private boolean isGameMenuButton(String text) {
