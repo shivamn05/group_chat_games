@@ -56,7 +56,11 @@ public final class RankingService {
         if (groups.isEmpty()) return "You are not registered in any group yet. Send /start in a group first.";
         StringBuilder out = new StringBuilder("👤 Your personal rankings\n");
         for (long chatId : groups) {
-            out.append("\nGroup ").append(chatId).append("\n");
+            out.append("\n").append(Database.chatTitle(chatId)).append("\n");
+            LocalDate week = BusinessTime.currentWeekStart();
+            // Recalculate before opening the read connection below. SQLite permits
+            // one writer, so keeping a read connection open here could block it.
+            calculateWeekly(chatId, week);
             try (Connection c = Database.connect(chatId); PreparedStatement player = c.prepareStatement("SELECT id, username FROM players WHERE telegram_user_id=?")) {
                 player.setLong(1, telegramId);
                 try (ResultSet p = player.executeQuery()) {
@@ -67,8 +71,6 @@ public final class RankingService {
                         String rank = dailyPosition(c, playerId, game, BusinessTime.puzzleDate(game));
                         out.append(title(game)).append(": ").append(rank).append("\n");
                     }
-                    LocalDate week = BusinessTime.currentWeekStart();
-                    calculateWeekly(chatId, week);
                     try (PreparedStatement weekly = c.prepareStatement("SELECT rank, total_points FROM weekly_rankings WHERE player_id=? AND week_start=?")) {
                         weekly.setLong(1, playerId); weekly.setString(2, week.toString());
                         try (ResultSet w = weekly.executeQuery()) {

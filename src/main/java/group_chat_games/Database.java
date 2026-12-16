@@ -18,6 +18,8 @@ public final class Database {
         }
         try (Connection c = DriverManager.getConnection(databaseUrl(chatId)); Statement s = c.createStatement()) {
             s.executeUpdate("PRAGMA foreign_keys = ON");
+            s.executeUpdate("PRAGMA busy_timeout = 10000");
+            s.executeUpdate("PRAGMA journal_mode = WAL");
             s.executeUpdate("""
                 CREATE TABLE IF NOT EXISTS players (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -60,6 +62,7 @@ public final class Database {
             s.executeUpdate("CREATE TABLE IF NOT EXISTS weekly_game_points (id INTEGER PRIMARY KEY AUTOINCREMENT, player_id INTEGER NOT NULL REFERENCES players(id), game TEXT NOT NULL, week_start TEXT NOT NULL, points INTEGER NOT NULL, calculated_at TEXT NOT NULL, UNIQUE(player_id, game, week_start))");
             s.executeUpdate("CREATE TABLE IF NOT EXISTS weekly_rankings (id INTEGER PRIMARY KEY AUTOINCREMENT, player_id INTEGER NOT NULL REFERENCES players(id), week_start TEXT NOT NULL, total_points INTEGER NOT NULL, rank INTEGER NOT NULL, announced_at TEXT, UNIQUE(player_id, week_start))");
             s.executeUpdate("CREATE TABLE IF NOT EXISTS admin_actions (id INTEGER PRIMARY KEY AUTOINCREMENT, admin_id INTEGER NOT NULL, action_type TEXT NOT NULL, target_id INTEGER, reason TEXT, created_at TEXT NOT NULL)");
+            s.executeUpdate("CREATE TABLE IF NOT EXISTS chat_metadata (chat_id INTEGER PRIMARY KEY, chat_title TEXT NOT NULL, updated_at TEXT NOT NULL)");
             addColumnIfMissing(s, "players", "chat_type", "TEXT NOT NULL DEFAULT 'group'");
             addColumnIfMissing(s, "daily_submissions", "puzzle_number", "INTEGER NOT NULL DEFAULT 0");
             try (PreparedStatement p = c.prepareStatement("INSERT OR IGNORE INTO games(code, name) VALUES (?, ?)")) {
@@ -90,9 +93,26 @@ public final class Database {
         return "jdbc:sqlite:" + DATABASE_DIRECTORY.resolve("chat_" + chatId + ".db");
     }
 
+    public static void deleteChatDatabase(long chatId) {
+        try {
+            java.nio.file.Files.deleteIfExists(DATABASE_DIRECTORY.resolve("chat_" + chatId + ".db"));
+            java.nio.file.Files.deleteIfExists(DATABASE_DIRECTORY.resolve("chat_" + chatId + ".db-wal"));
+            java.nio.file.Files.deleteIfExists(DATABASE_DIRECTORY.resolve("chat_" + chatId + ".db-shm"));
+            initializedChats.remove(chatId);
+        } catch (java.io.IOException e) {
+            throw new IllegalStateException("Could not delete removed chat database", e);
+        }
+    }
+
     public static Connection connect(long chatId) throws SQLException {
         initializeIfNeeded(chatId);
-        return DriverManager.getConnection(databaseUrl(chatId));
+        Connection connection = DriverManager.getConnection(databaseUrl(chatId));
+        try (Statement statement = connection.createStatement()) {
+            statement.execute("PRAGMA foreign_keys = ON");
+            statement.execute("PRAGMA busy_timeout = 10000");
+            statement.execute("PRAGMA journal_mode = WAL");
+        }
+        return connection;
     }
 
     private static final java.util.Set<Long> initializedChats = java.util.concurrent.ConcurrentHashMap.newKeySet();
@@ -108,6 +128,19 @@ public final class Database {
         try (Connection c = connect(chatId); PreparedStatement p = c.prepareStatement("SELECT 1 FROM players WHERE telegram_user_id = ?")) {
             p.setLong(1, telegramId);
             return p.executeQuery().next();
+        } catch (SQLException e) { throw new IllegalStateException(e); }
+    }
+
+    public static void saveChatTitle(long chatId, String title) {
+        if (title == null || title.isBlank()) return;
+        try (Connection c = connect(chatId); PreparedStatement p = c.prepareStatement("INSERT INTO chat_metadata(chat_id, chat_title, updated_at) VALUES(?,?,?) ON CONFLICT(chat_id) DO UPDATE SET chat_title=excluded.chat_title, updated_at=excluded.updated_at")) {
+            p.setLong(1, chatId); p.setString(2, title); p.setString(3, BusinessTime.nowUtc().toString()); p.executeUpdate();
+        } catch (SQLException e) { throw new IllegalStateException(e); }
+    }
+
+    public static String chatTitle(long chatId) {
+        try (Connection c = connect(chatId); PreparedStatement p = c.prepareStatement("SELECT chat_title FROM chat_metadata WHERE chat_id=?")) {
+            p.setLong(1, chatId); try (ResultSet r = p.executeQuery()) { return r.next() ? r.getString(1) : "Group " + chatId; }
         } catch (SQLException e) { throw new IllegalStateException(e); }
     }
 
@@ -149,6 +182,7 @@ public final class Database {
         try (Connection c = connect(chatId); PreparedStatement p = c.prepareStatement("INSERT INTO players(telegram_user_id, username, telegram_username, chat_type, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)")) {
             p.setLong(1, id); p.setString(2, name); p.setString(3, telegramUsername); p.setString(4, chatType); p.setString(5, now); p.setString(6, now); p.executeUpdate();
         } catch (SQLException e) { if (e.getMessage().contains("UNIQUE")) throw new IllegalArgumentException("You are already registered in this chat."); throw new IllegalStateException(e); }
+        if ("group".equals(chatType) || "supergroup".equals(chatType)) backfillSubmissions(chatId, id);
     }
 
     public static void updatePlayerName(long chatId, long id, String name) {
@@ -168,6 +202,35 @@ public final class Database {
                 p.setString(1,name); p.setString(2,BusinessTime.nowUtc().toString()); p.setLong(3,telegramId); p.executeUpdate();
             } catch (SQLException e) { throw new IllegalStateException(e); }
         }
+    }
+
+    /** Copies existing results into a group joined after the user submitted them elsewhere. */
+    private static void backfillSubmissions(long targetChatId, long telegramId) {
+        for (long sourceChatId : groupChatsForPlayer(telegramId)) {
+            if (sourceChatId == targetChatId) continue;
+            try (Connection source = connect(sourceChatId);
+                 PreparedStatement read = source.prepareStatement("SELECT d.game,d.puzzle_date,d.puzzle_number,d.score,d.guesses,d.categories_solved,d.mistakes,d.is_win,d.submitted_at,d.updated_at,d.raw_submission,d.status FROM daily_submissions d JOIN players p ON p.id=d.player_id WHERE p.telegram_user_id=?")) {
+                read.setLong(1, telegramId);
+                try (ResultSet rows = read.executeQuery(); Connection target = connect(targetChatId);
+                     PreparedStatement player = target.prepareStatement("SELECT id FROM players WHERE telegram_user_id=?");
+                     PreparedStatement insert = target.prepareStatement("INSERT OR IGNORE INTO daily_submissions(player_id,game,puzzle_date,puzzle_number,score,guesses,categories_solved,mistakes,is_win,submitted_at,updated_at,raw_submission,status) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)")) {
+                    player.setLong(1, telegramId);
+                    long targetPlayerId;
+                    try (ResultSet p = player.executeQuery()) { if (!p.next()) continue; targetPlayerId = p.getLong(1); }
+                    while (rows.next()) {
+                        insert.setLong(1, targetPlayerId); insert.setString(2, rows.getString("game")); insert.setString(3, rows.getString("puzzle_date")); insert.setInt(4, rows.getInt("puzzle_number"));
+                        copyNullableInt(rows, insert, 5, "score"); copyNullableInt(rows, insert, 6, "guesses"); copyNullableInt(rows, insert, 7, "categories_solved"); copyNullableInt(rows, insert, 8, "mistakes");
+                        insert.setBoolean(9, rows.getBoolean("is_win")); insert.setString(10, rows.getString("submitted_at")); insert.setString(11, rows.getString("updated_at")); insert.setString(12, rows.getString("raw_submission")); insert.setString(13, rows.getString("status")); insert.addBatch();
+                    }
+                    insert.executeBatch();
+                }
+            } catch (SQLException e) { throw new IllegalStateException("Could not backfill group submissions", e); }
+        }
+    }
+
+    private static void copyNullableInt(ResultSet source, PreparedStatement target, int index, String column) throws SQLException {
+        Integer value = (Integer) source.getObject(column);
+        if (value == null) target.setNull(index, Types.INTEGER); else target.setInt(index, value);
     }
 
     private static String normalizeName(String name) {

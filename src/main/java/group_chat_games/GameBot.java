@@ -30,6 +30,21 @@ public class GameBot extends TelegramLongPollingBot {
 
     @Override
     public void onUpdateReceived(Update update) {
+        if (update.hasMyChatMember()) {
+            var membership = update.getMyChatMember();
+            long chatId = membership.getChat().getId();
+            String oldStatus = membership.getOldChatMember().getStatus();
+            String status = membership.getNewChatMember().getStatus();
+            if ("left".equals(status) || "kicked".equals(status)) {
+                Database.deleteChatDatabase(chatId);
+            } else if ("member".equals(status) || "administrator".equals(status)) {
+                Database.saveChatTitle(chatId, membership.getChat().getTitle());
+                if ("left".equals(oldStatus) || "kicked".equals(oldStatus) || "restricted".equals(oldStatus)) {
+                    sendMenu(chatId, welcomeMessage(), true);
+                }
+            }
+            return;
+        }
         if (!update.hasMessage() || !update.getMessage().hasText()) return;
         var msg = update.getMessage();
         var user = msg.getFrom();
@@ -37,15 +52,22 @@ public class GameBot extends TelegramLongPollingBot {
         long id = user.getId();
         String text = msg.getText().trim();
         String conversationKey = chatId + ":" + id;
+        if (!msg.getChat().isUserChat()) Database.saveChatTitle(chatId, msg.getChat().getTitle());
         long now = System.currentTimeMillis();
         Long previous = lastRequest.put(id, now);
         if (previous != null && now - previous < 500) return;
 
-        if (text.equalsIgnoreCase("/start")) {
+        if (text.equalsIgnoreCase("/start") || text.toLowerCase().startsWith("/start ")) {
             if (!Database.hasPlayer(chatId, id)) {
                 if (Database.hasGlobalProfile(id)) {
                     Database.createPlayer(chatId, id, Database.globalName(id), user.getUserName(), msg.getChat().getType());
                     sendMenu(chatId, "Welcome back! Your global leaderboard name is " + Database.globalName(id) + ".", !msg.getChat().isUserChat());
+                } else if (text.length() > 6) {
+                    String name = text.substring(6).trim();
+                    try {
+                        Database.createPlayer(chatId, id, name, user.getUserName(), msg.getChat().getType());
+                        sendMenu(chatId, "Your leaderboard name is now " + Database.globalName(id) + ".", !msg.getChat().isUserChat());
+                    } catch (IllegalArgumentException e) { send(chatId, e.getMessage()); }
                 } else {
                     awaitingName.put(chatId + ":" + id, true);
                     send(chatId, "Welcome! Please choose your leaderboard username.");
@@ -104,7 +126,7 @@ public class GameBot extends TelegramLongPollingBot {
             send(chatId, RankingService.personalForPlayer(id));
             return;
         }
-        if (text.equalsIgnoreCase("/today") || text.contains("Today's Leaderboards")) { send(chatId, RankingService.today(chatId)); return; }
+        if (text.equalsIgnoreCase("/today") || text.equalsIgnoreCase("/daily") || text.contains("Today's Leaderboards")) { send(chatId, RankingService.today(chatId)); return; }
         if (text.equalsIgnoreCase("/weekly") || text.contains("Weekly Rankings")) { send(chatId, RankingService.weekly(chatId)); return; }
         if (msg.getChat().isUserChat() && !text.startsWith("/")) {
             try {
@@ -156,6 +178,29 @@ public class GameBot extends TelegramLongPollingBot {
         KeyboardRow row = new KeyboardRow(); 
         for (String label : labels) row.add(label); 
         return row; 
+    }
+
+    private String welcomeMessage() {
+        return "👋 Welcome to GroupChatGameBot!\n\n" +
+                "This bot tracks our daily and weekly scores for:\n\n" +
+                "🟩 Wordle\n\n" +
+                "🟪 Connections\n\n" +
+                "🦐 Krillion\n\n" +
+                "🔗 Chainle\n\n" +
+                "To join this group’s leaderboard, send:\n\n" +
+                "/start username\n\n" +
+                "Your leaderboard name is shared across all groups where you participate.\n\n" +
+                "To submit your results:\n\n" +
+                "1. Open a private chat with this bot.\n\n" +
+                "2. Send /start once.\n\n" +
+                "3. Tap the game button or send /submit.\n\n" +
+                "4. Paste your copied game result.\n\n" +
+                "5. Tap ✅ Confirm.\n\n" +
+                "Your submission will be added automatically to every group where you have joined the leaderboard.\n\n" +
+                "Group commands:\n\n" +
+                "📊 /daily — Show today’s leaderboards\n\n" +
+                "🏆 /weekly — Show the current weekly rankings\n\n" +
+                "You can also use the buttons below.";
     }
 
     private boolean isConfirm(String text) { return "✅ Confirm".equals(text); }
