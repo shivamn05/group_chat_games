@@ -37,12 +37,15 @@ public final class SubmissionParser {
             GridStats grid = gridStats(text);
             int rows = grid.rows();
             Matcher mistakes = Pattern.compile("(?i)(\\d+)\\s+mistake").matcher(text);
-            int mistakeCount = mistakes.find() ? Integer.parseInt(mistakes.group(1)) : Math.max(0, rows - 4);
-            if (rows < 4 || rows > 8 || grid.completedCategories() != 4) throw new IllegalArgumentException("I couldn't validate the Connections grid. Please paste the result exactly as copied from the game.");
+            int calculatedMistakes = rows - grid.completedCategories();
+            int mistakeCount = mistakes.find() ? Integer.parseInt(mistakes.group(1)) : calculatedMistakes;
+            if (rows < 4 || rows > 8 || grid.completedCategories() > 4 || mistakeCount != calculatedMistakes) {
+                throw new IllegalArgumentException("I couldn't validate the Connections grid. Please paste the result exactly as copied from the game.");
+            }
             int puzzle = number(m.group(1));
             PuzzleNumbers.validate("connections", puzzle, BusinessTime.puzzleDate("connections"));
             return new GameSubmission("connections", puzzle, BusinessTime.puzzleDate("connections"), null,
-                    null, 4, mistakeCount, true, raw);
+                    null, grid.completedCategories(), mistakeCount, grid.completedCategories() == 4, raw);
         }
         m = KRILLION.matcher(text);
         if (m.find()) {

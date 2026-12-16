@@ -51,6 +51,54 @@ public final class RankingService {
         return out.toString();
     }
 
+    public static String personalForPlayer(long telegramId) {
+        var groups = Database.groupChatsForPlayer(telegramId);
+        if (groups.isEmpty()) return "You are not registered in any group yet. Send /start in a group first.";
+        StringBuilder out = new StringBuilder("👤 Your personal rankings\n");
+        for (long chatId : groups) {
+            out.append("\nGroup ").append(chatId).append("\n");
+            try (Connection c = Database.connect(chatId); PreparedStatement player = c.prepareStatement("SELECT id, username FROM players WHERE telegram_user_id=?")) {
+                player.setLong(1, telegramId);
+                try (ResultSet p = player.executeQuery()) {
+                    if (!p.next()) continue;
+                    long playerId = p.getLong("id");
+                    out.append("Name: ").append(p.getString("username")).append("\n");
+                    for (String game : List.of("wordle", "connections", "krillion", "chainle")) {
+                        String rank = dailyPosition(c, playerId, game, BusinessTime.puzzleDate(game));
+                        out.append(title(game)).append(": ").append(rank).append("\n");
+                    }
+                    LocalDate week = BusinessTime.currentWeekStart();
+                    calculateWeekly(chatId, week);
+                    try (PreparedStatement weekly = c.prepareStatement("SELECT rank, total_points FROM weekly_rankings WHERE player_id=? AND week_start=?")) {
+                        weekly.setLong(1, playerId); weekly.setString(2, week.toString());
+                        try (ResultSet w = weekly.executeQuery()) {
+                            if (w.next()) out.append("Weekly: ").append(w.getInt("rank")).append(" place, ").append(w.getInt("total_points")).append(" points\n");
+                            else out.append("Weekly: no points yet\n");
+                        }
+                    }
+                }
+            } catch (SQLException e) { throw new IllegalStateException(e); }
+        }
+        return out.toString();
+    }
+
+    private static String dailyPosition(Connection c, long playerId, String game, LocalDate date) throws SQLException {
+        String order = switch (game) {
+            case "wordle" -> "CASE WHEN is_win = 1 THEN 0 ELSE 1 END, guesses IS NULL, guesses ASC, submitted_at ASC";
+            case "connections" -> "categories_solved DESC, mistakes ASC, submitted_at ASC";
+            default -> "score DESC, submitted_at ASC";
+        };
+        String sql = "SELECT player_id FROM daily_submissions WHERE game=? AND puzzle_date=? AND status='valid' ORDER BY " + order;
+        try (PreparedStatement p = c.prepareStatement(sql)) {
+            p.setString(1, game); p.setString(2, date.toString());
+            int position = 0, total = 0;
+            try (ResultSet rs = p.executeQuery()) {
+                while (rs.next()) { total++; if (rs.getLong(1) == playerId) position = total; }
+            }
+            return position == 0 ? "not submitted" : position + " / " + total;
+        }
+    }
+
     public static void calculateWeekly(long chatId, LocalDate week) {
         try (Connection c = Database.connect(chatId)) {
             c.setAutoCommit(false);

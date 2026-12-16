@@ -5,10 +5,12 @@ import java.nio.file.Path;
 
 public final class Database {
     private static final Path DATABASE_DIRECTORY = Path.of("databases");
+    private static final Path PROFILE_DATABASE = DATABASE_DIRECTORY.resolve("profiles.db");
 
     private Database() {}
 
     public static void initialize(long chatId) {
+        initializeProfiles();
         try {
             java.nio.file.Files.createDirectories(DATABASE_DIRECTORY);
         } catch (java.io.IOException e) {
@@ -70,6 +72,14 @@ public final class Database {
         }
     }
 
+    private static void initializeProfiles() {
+        try { java.nio.file.Files.createDirectories(DATABASE_DIRECTORY); }
+        catch (java.io.IOException e) { throw new IllegalStateException("Could not create database directory", e); }
+        try (Connection c = DriverManager.getConnection("jdbc:sqlite:" + PROFILE_DATABASE); Statement s = c.createStatement()) {
+            s.executeUpdate("CREATE TABLE IF NOT EXISTS profiles (telegram_user_id INTEGER PRIMARY KEY, username TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)");
+        } catch (SQLException e) { throw new IllegalStateException("Could not initialize profile database", e); }
+    }
+
     private static void addColumnIfMissing(Statement s, String table, String column, String definition) throws SQLException {
         try { s.executeUpdate("ALTER TABLE " + table + " ADD COLUMN " + column + " " + definition); }
         catch (SQLException e) { if (!e.getMessage().toLowerCase().contains("duplicate column")) throw e; }
@@ -101,12 +111,36 @@ public final class Database {
         } catch (SQLException e) { throw new IllegalStateException(e); }
     }
 
+    public static boolean hasGlobalProfile(long telegramId) {
+        initializeProfiles();
+        try (Connection c = DriverManager.getConnection("jdbc:sqlite:" + PROFILE_DATABASE); PreparedStatement p = c.prepareStatement("SELECT 1 FROM profiles WHERE telegram_user_id=?")) {
+            p.setLong(1, telegramId); return p.executeQuery().next();
+        } catch (SQLException e) { throw new IllegalStateException(e); }
+    }
+
+    public static String globalName(long telegramId) {
+        initializeProfiles();
+        try (Connection c = DriverManager.getConnection("jdbc:sqlite:" + PROFILE_DATABASE); PreparedStatement p = c.prepareStatement("SELECT username FROM profiles WHERE telegram_user_id=?")) {
+            p.setLong(1, telegramId); try (ResultSet r=p.executeQuery()) { return r.next() ? r.getString(1) : null; }
+        } catch (SQLException e) { throw new IllegalStateException(e); }
+    }
+
+    private static void createGlobalProfile(long telegramId, String name) {
+        initializeProfiles();
+        String now = BusinessTime.nowUtc().toString();
+        try (Connection c = DriverManager.getConnection("jdbc:sqlite:" + PROFILE_DATABASE); PreparedStatement p = c.prepareStatement("INSERT INTO profiles(telegram_user_id,username,created_at,updated_at) VALUES(?,?,?,?)")) {
+            p.setLong(1, telegramId); p.setString(2, name); p.setString(3, now); p.setString(4, now); p.executeUpdate();
+        } catch (SQLException e) { if (!e.getMessage().contains("UNIQUE")) throw new IllegalStateException(e); }
+    }
+
     public static void createPlayer(long chatId, long id, String name, String telegramUsername) {
         createPlayer(chatId, id, name, telegramUsername, "group");
     }
 
     public static void createPlayer(long chatId, long id, String name, String telegramUsername, String chatType) {
         name = normalizeName(name);
+        if (!hasGlobalProfile(id)) createGlobalProfile(id, name);
+        name = globalName(id);
         String now = BusinessTime.nowUtc().toString();
         try (Connection c = connect(chatId); PreparedStatement existing = c.prepareStatement("SELECT 1 FROM players WHERE lower(username) = lower(?)")) {
             existing.setString(1, name);
@@ -119,10 +153,21 @@ public final class Database {
 
     public static void updatePlayerName(long chatId, long id, String name) {
         name = normalizeName(name);
-        try (Connection c = connect(chatId); PreparedStatement p = c.prepareStatement("UPDATE players SET username = ?, updated_at = ? WHERE telegram_user_id = ?")) {
-            p.setString(1, name); p.setString(2, BusinessTime.nowUtc().toString()); p.setLong(3, id);
-            if (p.executeUpdate() == 0) throw new IllegalArgumentException("You are not registered in this chat.");
-        } catch (SQLException e) { throw new IllegalStateException(e); }
+        initializeProfiles();
+        String now = BusinessTime.nowUtc().toString();
+        try (Connection c = DriverManager.getConnection("jdbc:sqlite:" + PROFILE_DATABASE); PreparedStatement p = c.prepareStatement("UPDATE profiles SET username=?, updated_at=? WHERE telegram_user_id=?")) {
+            p.setString(1, name); p.setString(2, now); p.setLong(3, id);
+            if (p.executeUpdate() == 0) throw new IllegalArgumentException("You are not registered yet.");
+        } catch (SQLException e) { if (e.getMessage().contains("UNIQUE")) throw new IllegalArgumentException("That leaderboard name is already in use."); throw new IllegalStateException(e); }
+        syncNameToGroups(id, name);
+    }
+
+    private static void syncNameToGroups(long telegramId, String name) {
+        for (long groupChat : groupChatsForPlayer(telegramId)) {
+            try (Connection c=connect(groupChat); PreparedStatement p=c.prepareStatement("UPDATE players SET username=?, updated_at=? WHERE telegram_user_id=?")) {
+                p.setString(1,name); p.setString(2,BusinessTime.nowUtc().toString()); p.setLong(3,telegramId); p.executeUpdate();
+            } catch (SQLException e) { throw new IllegalStateException(e); }
+        }
     }
 
     private static String normalizeName(String name) {

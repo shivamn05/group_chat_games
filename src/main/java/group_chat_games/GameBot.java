@@ -43,8 +43,13 @@ public class GameBot extends TelegramLongPollingBot {
 
         if (text.equalsIgnoreCase("/start")) {
             if (!Database.hasPlayer(chatId, id)) {
-                awaitingName.put(chatId + ":" + id, true);
-                send(chatId, "Welcome! Please choose your leaderboard username.");
+                if (Database.hasGlobalProfile(id)) {
+                    Database.createPlayer(chatId, id, Database.globalName(id), user.getUserName(), msg.getChat().getType());
+                    sendMenu(chatId, "Welcome back! Your global leaderboard name is " + Database.globalName(id) + ".", !msg.getChat().isUserChat());
+                } else {
+                    awaitingName.put(chatId + ":" + id, true);
+                    send(chatId, "Welcome! Please choose your leaderboard username.");
+                }
             } else sendMenu(chatId, "Welcome back! Choose an option:", !msg.getChat().isUserChat());
             return;
         }
@@ -96,7 +101,7 @@ public class GameBot extends TelegramLongPollingBot {
             return;
         }
         if (text.equalsIgnoreCase("/me") || text.contains("My Results")) {
-            send(chatId, Database.personalResults(chatId, id));
+            send(chatId, RankingService.personalForPlayer(id));
             return;
         }
         if (text.equalsIgnoreCase("/today") || text.contains("Today's Leaderboards")) { send(chatId, RankingService.today(chatId)); return; }
