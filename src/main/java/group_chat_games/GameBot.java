@@ -126,8 +126,8 @@ public class GameBot extends TelegramLongPollingBot {
             send(chatId, RankingService.personalForPlayer(id));
             return;
         }
-        if (text.equalsIgnoreCase("/today") || text.equalsIgnoreCase("/daily") || text.contains("Today's Leaderboards")) { send(chatId, RankingService.today(chatId)); return; }
-        if (text.equalsIgnoreCase("/weekly") || text.contains("Weekly Rankings")) { send(chatId, RankingService.weekly(chatId)); return; }
+        if (text.equalsIgnoreCase("/today") || text.toLowerCase().startsWith("/daily") || text.contains("Today's Leaderboards")) { send(chatId, RankingService.today(chatId)); return; }
+        if (text.toLowerCase().startsWith("/weekly") || text.contains("Weekly Rankings")) { send(chatId, RankingService.weekly(chatId)); return; }
         if (msg.getChat().isUserChat() && !text.startsWith("/")) {
             try {
                 String expectedGame = expectedSubmissionGames.get(conversationKey);
@@ -160,8 +160,7 @@ public class GameBot extends TelegramLongPollingBot {
         ReplyKeyboardMarkup keyboard = new ReplyKeyboardMarkup();
         keyboard.setResizeKeyboard(true);
         if (groupChat) {
-            keyboard.setKeyboard(java.util.List.of(
-                    row("\uD83D\uDC51 Today's Leaderboards", "\uD83C\uDFC6 Weekly Rankings")));
+            keyboard.setKeyboard(java.util.List.of(row("/daily", "/weekly")));
         } else {
             keyboard.setKeyboard(java.util.List.of(
                     row("\uD83D\uDFE9 Wordle", "\uD83D\uDFEA Connections"),
@@ -244,6 +243,7 @@ public class GameBot extends TelegramLongPollingBot {
                 return;
             }
             int saved = 0;
+            Database.saveGlobalSubmission(telegramId, submission);
             for (long groupChat : groupChats) { Database.saveSubmission(groupChat, telegramId, submission); saved++; }
             sendMenu(chatId, "Saved your " + submission.game() + " result to " + saved + " group ranking(s).", false);
         } catch (IllegalArgumentException e) { send(chatId, e.getMessage()); }
