@@ -80,6 +80,7 @@ public final class Database {
         catch (java.io.IOException e) { throw new IllegalStateException("Could not create database directory", e); }
         try (Connection c = DriverManager.getConnection("jdbc:sqlite:" + PROFILE_DATABASE); Statement s = c.createStatement()) {
             s.executeUpdate("CREATE TABLE IF NOT EXISTS profiles (telegram_user_id INTEGER PRIMARY KEY, username TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL, updated_at TEXT NOT NULL)");
+            s.executeUpdate("CREATE TABLE IF NOT EXISTS submissions (id INTEGER PRIMARY KEY AUTOINCREMENT, telegram_user_id INTEGER NOT NULL, game TEXT NOT NULL, puzzle_date TEXT NOT NULL, puzzle_number INTEGER NOT NULL, score INTEGER, guesses INTEGER, categories_solved INTEGER, mistakes INTEGER, is_win INTEGER NOT NULL, submitted_at TEXT NOT NULL, updated_at TEXT NOT NULL, raw_submission TEXT, status TEXT NOT NULL DEFAULT 'valid', UNIQUE(telegram_user_id, game, puzzle_date))");
         } catch (SQLException e) { throw new IllegalStateException("Could not initialize profile database", e); }
     }
 
@@ -204,14 +205,25 @@ public final class Database {
         }
     }
 
+    public static void saveGlobalSubmission(long telegramId, GameSubmission sub) {
+        initializeProfiles();
+        String now = BusinessTime.nowUtc().toString();
+        try (Connection c = DriverManager.getConnection("jdbc:sqlite:" + PROFILE_DATABASE); PreparedStatement p = c.prepareStatement("INSERT INTO submissions(telegram_user_id,game,puzzle_date,puzzle_number,score,guesses,categories_solved,mistakes,is_win,submitted_at,updated_at,raw_submission) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)")) {
+            p.setLong(1, telegramId); p.setString(2, sub.game()); p.setString(3, sub.puzzleDate().toString()); p.setInt(4, sub.puzzleNumber());
+            setNullableInt(p, 5, sub.score()); setNullableInt(p, 6, sub.guesses()); setNullableInt(p, 7, sub.categoriesSolved()); setNullableInt(p, 8, sub.mistakes());
+            p.setBoolean(9, sub.win()); p.setString(10, now); p.setString(11, now); p.setString(12, sub.rawText()); p.executeUpdate();
+        } catch (SQLException e) { if (e.getMessage().contains("UNIQUE")) throw new IllegalArgumentException("You already submitted this game today."); throw new IllegalStateException(e); }
+    }
+
+    private static void setNullableInt(PreparedStatement p, int index, Integer value) throws SQLException { if (value == null) p.setNull(index, Types.INTEGER); else p.setInt(index, value); }
+
     /** Copies existing results into a group joined after the user submitted them elsewhere. */
     private static void backfillSubmissions(long targetChatId, long telegramId) {
-        for (long sourceChatId : groupChatsForPlayer(telegramId)) {
-            if (sourceChatId == targetChatId) continue;
-            try (Connection source = connect(sourceChatId);
-                 PreparedStatement read = source.prepareStatement("SELECT d.game,d.puzzle_date,d.puzzle_number,d.score,d.guesses,d.categories_solved,d.mistakes,d.is_win,d.submitted_at,d.updated_at,d.raw_submission,d.status FROM daily_submissions d JOIN players p ON p.id=d.player_id WHERE p.telegram_user_id=?")) {
-                read.setLong(1, telegramId);
-                try (ResultSet rows = read.executeQuery(); Connection target = connect(targetChatId);
+        initializeProfiles();
+        try (Connection source = DriverManager.getConnection("jdbc:sqlite:" + PROFILE_DATABASE);
+             PreparedStatement read = source.prepareStatement("SELECT game,puzzle_date,puzzle_number,score,guesses,categories_solved,mistakes,is_win,submitted_at,updated_at,raw_submission,status FROM submissions WHERE telegram_user_id=?")) {
+            read.setLong(1, telegramId);
+            try (ResultSet rows = read.executeQuery(); Connection target = connect(targetChatId);
                      PreparedStatement player = target.prepareStatement("SELECT id FROM players WHERE telegram_user_id=?");
                      PreparedStatement insert = target.prepareStatement("INSERT OR IGNORE INTO daily_submissions(player_id,game,puzzle_date,puzzle_number,score,guesses,categories_solved,mistakes,is_win,submitted_at,updated_at,raw_submission,status) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)")) {
                     player.setLong(1, telegramId);
@@ -224,8 +236,7 @@ public final class Database {
                     }
                     insert.executeBatch();
                 }
-            } catch (SQLException e) { throw new IllegalStateException("Could not backfill group submissions", e); }
-        }
+        } catch (SQLException e) { throw new IllegalStateException("Could not backfill group submissions", e); }
     }
 
     private static void copyNullableInt(ResultSet source, PreparedStatement target, int index, String column) throws SQLException {
