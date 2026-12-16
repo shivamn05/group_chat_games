@@ -45,7 +45,7 @@ public class GameBot extends TelegramLongPollingBot {
             if (!Database.hasPlayer(chatId, id)) {
                 awaitingName.put(chatId + ":" + id, true);
                 send(chatId, "Welcome! Please choose your leaderboard username.");
-            } else sendMenu(chatId, "Welcome back! Choose an option:");
+            } else sendMenu(chatId, "Welcome back! Choose an option:", !msg.getChat().isUserChat());
             return;
         }
         if (awaitingName.remove(chatId + ":" + id) != null) {
@@ -54,10 +54,10 @@ public class GameBot extends TelegramLongPollingBot {
                 try {
                     if (Database.hasPlayer(chatId, id)) {
                         Database.updatePlayerName(chatId, id, text);
-                        sendMenu(chatId, "Your leaderboard name is now " + text + ".");
+                        sendMenu(chatId, "Your leaderboard name is now " + text + ".", !msg.getChat().isUserChat());
                     } else {
                         Database.createPlayer(chatId, id, text, user.getUserName(), msg.getChat().getType());
-                        sendMenu(chatId, "Your leaderboard name is now " + text + ".");
+                        sendMenu(chatId, "Your leaderboard name is now " + text + ".", !msg.getChat().isUserChat());
                     }
                 } catch (IllegalArgumentException e) { awaitingName.put(chatId + ":" + id, true); send(chatId, e.getMessage()); }
             }
@@ -70,7 +70,7 @@ public class GameBot extends TelegramLongPollingBot {
         if (isCancel(text) && pendingSubmissions.containsKey(conversationKey)) {
             pendingSubmissions.remove(conversationKey);
             expectedSubmissionGames.remove(conversationKey);
-            sendMenu(chatId, "Submission cancelled.");
+            sendMenu(chatId, "Submission cancelled.", !msg.getChat().isUserChat());
             return;
         }
         if (text.equalsIgnoreCase("/submit") || text.equalsIgnoreCase("/wordle") || text.equalsIgnoreCase("/connections") || text.equalsIgnoreCase("/krillion") || text.equalsIgnoreCase("/chainle") || isGameMenuButton(text)) {
@@ -119,8 +119,8 @@ public class GameBot extends TelegramLongPollingBot {
             } catch (IllegalArgumentException e) { send(chatId, e.getMessage()); }
             return;
         }
-        if (text.equalsIgnoreCase("/cancel")) { awaitingName.remove(chatId + ":" + id); sendMenu(chatId, "Cancelled."); }
-        else if (Database.hasPlayer(chatId, id)) sendMenu(chatId, "Please choose an option from the menu.");
+        if (text.equalsIgnoreCase("/cancel")) { awaitingName.remove(chatId + ":" + id); sendMenu(chatId, "Cancelled.", !msg.getChat().isUserChat()); }
+        else if (Database.hasPlayer(chatId, id)) sendMenu(chatId, "Please choose an option from the menu.", !msg.getChat().isUserChat());
         else { awaitingName.put(chatId + ":" + id, true); send(chatId, "Please choose your leaderboard username first."); }
     }
 
@@ -129,15 +129,20 @@ public class GameBot extends TelegramLongPollingBot {
         catch (Exception e) { System.err.println("Could not send message: " + e.getMessage()); }
     }
 
-    private void sendMenu(long chatId, String text) {
+    private void sendMenu(long chatId, String text, boolean groupChat) {
         ReplyKeyboardMarkup keyboard = new ReplyKeyboardMarkup();
         keyboard.setResizeKeyboard(true);
-        keyboard.setKeyboard(java.util.List.of(
-                row("\uD83D\uDFE9 Wordle", "\uD83D\uDFEA Connections"),
-                row("\uD83E\uDD90 Krillion", "\uD83D\uDD17 Chainle"),
-                row("\uD83D\uDC51 Today's Leaderboards", "\uD83C\uDFC6 Weekly Rankings"),
-                row("\uD83D\uDC64 My Results", "\uD83C\uDD94 Change Username"),
-                row("\u2699\uFE0F Help")));
+        if (groupChat) {
+            keyboard.setKeyboard(java.util.List.of(
+                    row("\uD83D\uDC51 Today's Leaderboards", "\uD83C\uDFC6 Weekly Rankings")));
+        } else {
+            keyboard.setKeyboard(java.util.List.of(
+                    row("\uD83D\uDFE9 Wordle", "\uD83D\uDFEA Connections"),
+                    row("\uD83E\uDD90 Krillion", "\uD83D\uDD17 Chainle"),
+                    row("\uD83D\uDC51 Today's Leaderboards", "\uD83C\uDFC6 Weekly Rankings"),
+                    row("\uD83D\uDC64 My Results", "\uD83C\uDD94 Change Username"),
+                    row("\u2699\uFE0F Help")));
+        }
         try { execute(SendMessage.builder().chatId(String.valueOf(chatId)).text(text).replyMarkup(keyboard).build()); }
         catch (Exception e) { System.err.println("Could not send menu: " + e.getMessage()); }
     }
@@ -190,7 +195,7 @@ public class GameBot extends TelegramLongPollingBot {
             }
             int saved = 0;
             for (long groupChat : groupChats) { Database.saveSubmission(groupChat, telegramId, submission); saved++; }
-            sendMenu(chatId, "Saved your " + submission.game() + " result to " + saved + " group ranking(s).");
+            sendMenu(chatId, "Saved your " + submission.game() + " result to " + saved + " group ranking(s).", false);
         } catch (IllegalArgumentException e) { send(chatId, e.getMessage()); }
     }
 
