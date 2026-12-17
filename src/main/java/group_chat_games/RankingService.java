@@ -84,9 +84,9 @@ public final class RankingService {
     public static String personalForPlayer(long telegramId) {
         var groups = Database.groupChatsForPlayer(telegramId);
         if (groups.isEmpty()) return "You are not registered in any group yet. Send /start in a group first.";
-        StringBuilder out = new StringBuilder("👤 My Results\n\n📅 Today's Results\n\n");
+        StringBuilder out = new StringBuilder("📅 <b>Today's Results</b> 📅\n\n");
         appendGlobalResults(out, groups.get(0), telegramId);
-        out.append("\n📊 Daily Rankings\n");
+        out.append("\n📊 <b>Daily Rankings</b> 📊\n");
         for (long chatId : groups) {
             out.append("\n<b><u>").append(escapeHtml(Database.chatTitle(chatId))).append("</u></b>\n\n");
             LocalDate week = BusinessTime.currentWeekStart();
@@ -105,7 +105,7 @@ public final class RankingService {
                 }
             } catch (SQLException e) { throw new IllegalStateException(e); }
         }
-        out.append("\n🏆 Weekly Points\n");
+        out.append("\n🏆 <b>Weekly Points</b> 🏆\n");
         for (long chatId : groups) {
             out.append("\n<b><u>").append(escapeHtml(Database.chatTitle(chatId))).append("</u></b>\n\n");
             LocalDate week = BusinessTime.currentWeekStart();
