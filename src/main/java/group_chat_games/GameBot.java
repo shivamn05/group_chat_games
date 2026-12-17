@@ -94,7 +94,7 @@ public class GameBot extends TelegramLongPollingBot {
             confirmSubmission(chatId, id, conversationKey);
             return;
         }
-        if (isCancel(text) && pendingSubmissions.containsKey(conversationKey)) {
+        if (isCancel(text)) {
             pendingSubmissions.remove(conversationKey);
             expectedSubmissionGames.remove(conversationKey);
             sendMenu(chatId, "Submission cancelled.", !msg.getChat().isUserChat());
@@ -234,19 +234,23 @@ public class GameBot extends TelegramLongPollingBot {
 
     private void confirmSubmission(long chatId, long telegramId, String conversationKey) {
         GameSubmission submission = pendingSubmissions.remove(conversationKey);
-        if (submission == null) { send(chatId, "There is no pending submission to confirm."); return; }
+        if (submission == null) {
+            expectedSubmissionGames.remove(conversationKey);
+            sendMenu(chatId, "There is no pending submission to confirm.", false);
+            return;
+        }
         expectedSubmissionGames.remove(conversationKey);
         try {
             var groupChats = Database.groupChatsForPlayer(telegramId);
             if (groupChats.isEmpty()) {
-                send(chatId, "Your result was read, but you are not registered in any group. Send /start in each group where you want to participate.");
+                sendMenu(chatId, "Your result was read, but you are not registered in any group. Send /start in each group where you want to participate.", false);
                 return;
             }
             int saved = 0;
             Database.saveGlobalSubmission(telegramId, submission);
             for (long groupChat : groupChats) { Database.saveSubmission(groupChat, telegramId, submission); saved++; }
             sendMenu(chatId, "Saved your " + submission.game() + " result to " + saved + " group ranking(s).", false);
-        } catch (IllegalArgumentException e) { send(chatId, e.getMessage()); }
+        } catch (IllegalArgumentException e) { sendMenu(chatId, e.getMessage(), false); }
     }
 
     private boolean isGameMenuButton(String text) {
