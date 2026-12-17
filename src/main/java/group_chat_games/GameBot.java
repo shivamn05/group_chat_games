@@ -165,7 +165,6 @@ public class GameBot extends TelegramLongPollingBot {
             keyboard.setKeyboard(java.util.List.of(
                     row("\uD83D\uDFE9 Wordle", "\uD83D\uDFEA Connections"),
                     row("\uD83E\uDD90 Krillion", "\uD83D\uDD17 Chainle"),
-                    row("\uD83D\uDC51 Today's Leaderboards", "\uD83C\uDFC6 Weekly Rankings"),
                     row("\uD83D\uDC64 My Results", "\uD83C\uDD94 Change Username"),
                     row("\u2699\uFE0F Help")));
         }
