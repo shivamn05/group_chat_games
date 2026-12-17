@@ -199,7 +199,7 @@ public class GameBot extends TelegramLongPollingBot {
             var weekStart = BusinessTime.weekStart(now.toLocalDate());
             for (long chatId : Database.allGroupChats()) {
                 if (!Database.claimWeeklyAnnouncement(chatId, weekStart)) continue;
-                send(chatId, RankingService.weekly(chatId));
+                send(chatId, RankingService.weeklyAnnouncement(chatId, weekStart));
             }
         } catch (Exception e) { System.err.println("Could not calculate weekly rankings: " + e.getMessage()); }
     }
