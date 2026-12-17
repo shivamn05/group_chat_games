@@ -84,11 +84,11 @@ public final class RankingService {
     public static String personalForPlayer(long telegramId) {
         var groups = Database.groupChatsForPlayer(telegramId);
         if (groups.isEmpty()) return "You are not registered in any group yet. Send /start in a group first.";
-        StringBuilder out = new StringBuilder("👤 My Results\n\n📅 Today's Results\n");
+        StringBuilder out = new StringBuilder("👤 My Results\n\n📅 Today's Results\n\n");
         appendGlobalResults(out, groups.get(0), telegramId);
         out.append("\n📊 Daily Rankings\n");
         for (long chatId : groups) {
-            out.append("\n").append(Database.chatTitle(chatId)).append("\n");
+            out.append("\n<b><u>").append(escapeHtml(Database.chatTitle(chatId))).append("</u></b>\n\n");
             LocalDate week = BusinessTime.currentWeekStart();
             // Recalculate before opening the read connection below. SQLite permits
             // one writer, so keeping a read connection open here could block it.
@@ -107,7 +107,7 @@ public final class RankingService {
         }
         out.append("\n🏆 Weekly Points\n");
         for (long chatId : groups) {
-            out.append("\n").append(Database.chatTitle(chatId)).append("\n");
+            out.append("\n<b><u>").append(escapeHtml(Database.chatTitle(chatId))).append("</u></b>\n\n");
             LocalDate week = BusinessTime.currentWeekStart();
             calculateWeekly(chatId, week);
             try (Connection c = Database.connect(chatId); PreparedStatement player = c.prepareStatement("SELECT id FROM players WHERE telegram_user_id=?")) {
@@ -142,7 +142,7 @@ public final class RankingService {
                     p.setLong(1, telegramId); p.setString(2, game); p.setString(3, BusinessTime.puzzleDate(game).toString());
                     try (ResultSet r = p.executeQuery()) { if (r.next()) result = resultText(game, r); }
                 }
-                out.append(title(game)).append("\n").append(result).append("\n\n");
+                out.append("<b>").append(title(game)).append("</b>\n").append(result).append("\n\n");
             }
         } catch (SQLException e) { throw new IllegalStateException(e); }
     }
@@ -151,6 +151,10 @@ public final class RankingService {
         if ("wordle".equals(game)) return r.getBoolean("is_win") ? r.getInt("guesses") + " guesses" : "Did not solve";
         if ("connections".equals(game)) return r.getInt("categories_solved") + " categories, " + r.getInt("mistakes") + " mistake" + (r.getInt("mistakes") == 1 ? "" : "s");
         return r.getInt("score") + " points";
+    }
+
+    private static String escapeHtml(String value) {
+        return value.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;");
     }
 
     private static String dailyPosition(Connection c, long playerId, String game, LocalDate date) throws SQLException {
@@ -207,6 +211,5 @@ public final class RankingService {
     private static void assignRankPoints(Map<Long,List<Integer>> scores, Map<Long,EnumMap<Game,Integer>> points, Game target) { List<Map.Entry<Long,Integer>> list=new ArrayList<>(); for(var e:scores.entrySet()) if(!e.getValue().isEmpty()) list.add(Map.entry(e.getKey(),e.getValue().stream().mapToInt(Integer::intValue).sum())); list.sort((a,b)->Integer.compare(b.getValue(),a.getValue())); for(int i=0;i<list.size();i++) points.get(list.get(i).getKey()).put(target, i<5?5-i:0); }
     private static List<Long> allPlayerIds(Connection c) throws SQLException { List<Long> ids=new ArrayList<>(); try(Statement s=c.createStatement(); ResultSet r=s.executeQuery("SELECT id FROM players WHERE is_active=1")){while(r.next())ids.add(r.getLong(1));} return ids; }
     private static String title(String g){return switch(g){case "wordle"->"🟩 Wordle";case "connections"->"🟪 Connections";case "krillion"->"🦐 Krillion";default->"🔗 Chainle";};}
-    private static String resultText(String g, ResultSet r) throws SQLException { if("wordle".equals(g)) return r.getBoolean("is_win") ? r.getInt("guesses")+" guesses" : "Did not solve"; if("connections".equals(g)) return r.getInt("categories_solved")+" categories, "+r.getInt("mistakes")+" mistakes"; return r.getInt("score")+" points"; }
     private enum Game { WORDLE("wordle"), CONNECTIONS("connections"), KRILLION("krillion"), CHAINLE("chainle"); final String code; Game(String c){code=c;} }
 }

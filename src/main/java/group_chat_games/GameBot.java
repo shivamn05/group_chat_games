@@ -123,7 +123,16 @@ public class GameBot extends TelegramLongPollingBot {
             return;
         }
         if (text.equalsIgnoreCase("/help") || text.contains("Help")) {
-            send(chatId, "\u2699\uFE0F Menu options \u2699\uFE0F\n\nGame submission:\npaste a copied game result \uD83D\uDC7E\n\nToday's Leaderboards:\nwho's winning today \uD83C\uDFC6 \n\nWeekly Rankings:\nwho gets a free dinner on sunday \uD83D\uDE0B\n\nMy results:\nhow did you fare today \uD83E\uDD28\n\nChange Username:\nupdate your display name \uD83E\uDEAA");
+            sendHtml(chatId, "<b><u>⚙️ Menu options ⚙️</u></b>\n\n" +
+                    "<b>Game submission:</b>\npaste a copied game result 👾\n\n" +
+                    "<b>Today's Leaderboards:</b>\nwho's winning today 🏆\n\n" +
+                    "<b>Weekly Rankings:</b>\nwho gets a free dinner on sunday 😋\n\n" +
+                    "<b>My results:</b>\nhow did you fare today 🤨\n\n" +
+                    "<b>Change Username:</b>\nupdate your display name 🪪\n\n" +
+                    "<b><u>💯 Scoring system 💯</u></b>\n\n" +
+                    "<b>🟩 Wordle</b>\n1–2 guesses: 3 points\n3–4 guesses: 2 points\n5–6 guesses: 1 point\nDid not solve: 0 points\n\n" +
+                    "<b>🟪 Connections</b>\nWeekly points are based on completed puzzles:\n5+ wins: 5 points\n4 wins: 4 points\n3 wins: 3 points\n2 wins: 2 points\n1 win: 1 point\n0 wins: 0 points\n\n" +
+                    "<b>🦐 Krillion &amp; 🔗 Chainle</b>\nWeekly ranking:\n1st: 5 points\n2nd: 4 points\n3rd: 3 points\n4th: 2 points\n5th: 1 point\n6th or lower: 0 points");
             return;
         }
         if (text.equalsIgnoreCase("/setname") || text.contains("Change Username")) {
@@ -132,7 +141,7 @@ public class GameBot extends TelegramLongPollingBot {
             return;
         }
         if (text.equalsIgnoreCase("/me") || text.contains("My Results")) {
-            send(chatId, RankingService.personalForPlayer(id));
+            sendHtml(chatId, RankingService.personalForPlayer(id));
             return;
         }
         if (text.equalsIgnoreCase("/today") || text.toLowerCase().startsWith("/daily") || text.contains("Today's Leaderboards")) { send(chatId, RankingService.today(chatId)); return; }
@@ -168,6 +177,11 @@ public class GameBot extends TelegramLongPollingBot {
     private void send(long chatId, String text) {
         try { execute(SendMessage.builder().chatId(String.valueOf(chatId)).text(text).build()); }
         catch (Exception e) { System.err.println("Could not send message: " + e.getMessage()); }
+    }
+
+    private void sendHtml(long chatId, String text) {
+        try { execute(SendMessage.builder().chatId(String.valueOf(chatId)).text(text).parseMode("HTML").build()); }
+        catch (Exception e) { System.err.println("Could not send formatted message: " + e.getMessage()); }
     }
 
     private void sendMenu(long chatId, String text, boolean groupChat) {
