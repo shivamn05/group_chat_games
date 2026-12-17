@@ -240,13 +240,15 @@ public class GameBot extends TelegramLongPollingBot {
         }
         expectedSubmissionGames.remove(conversationKey);
         try {
+            // Always preserve the confirmed result globally, even when the user
+            // has not joined a group yet. Group databases can be backfilled later.
+            Database.saveGlobalSubmission(telegramId, submission);
             var groupChats = Database.groupChatsForPlayer(telegramId);
             if (groupChats.isEmpty()) {
                 sendMenu(chatId, "Your result was read, but you are not registered in any group. Send /start in each group where you want to participate.", false);
                 return;
             }
             int saved = 0;
-            Database.saveGlobalSubmission(telegramId, submission);
             for (long groupChat : groupChats) { Database.saveSubmission(groupChat, telegramId, submission); saved++; }
             sendMenu(chatId, "Saved your " + submission.game() + " result to " + saved + " group ranking(s).", false);
         } catch (IllegalArgumentException e) { sendMenu(chatId, e.getMessage(), false); }
