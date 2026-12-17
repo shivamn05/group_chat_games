@@ -228,7 +228,7 @@ public final class Database {
                      PreparedStatement insert = target.prepareStatement("INSERT OR IGNORE INTO daily_submissions(player_id,game,puzzle_date,puzzle_number,score,guesses,categories_solved,mistakes,is_win,submitted_at,updated_at,raw_submission,status) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)")) {
                     player.setLong(1, telegramId);
                     long targetPlayerId;
-                    try (ResultSet p = player.executeQuery()) { if (!p.next()) continue; targetPlayerId = p.getLong(1); }
+                    try (ResultSet p = player.executeQuery()) { if (!p.next()) return; targetPlayerId = p.getLong(1); }
                     while (rows.next()) {
                         insert.setLong(1, targetPlayerId); insert.setString(2, rows.getString("game")); insert.setString(3, rows.getString("puzzle_date")); insert.setInt(4, rows.getInt("puzzle_number"));
                         copyNullableInt(rows, insert, 5, "score"); copyNullableInt(rows, insert, 6, "guesses"); copyNullableInt(rows, insert, 7, "categories_solved"); copyNullableInt(rows, insert, 8, "mistakes");
