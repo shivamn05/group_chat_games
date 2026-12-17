@@ -128,6 +128,11 @@ public class GameBot extends TelegramLongPollingBot {
         }
         if (text.equalsIgnoreCase("/today") || text.toLowerCase().startsWith("/daily") || text.contains("Today's Leaderboards")) { send(chatId, RankingService.today(chatId)); return; }
         if (text.toLowerCase().startsWith("/weekly") || text.contains("Weekly Rankings")) { send(chatId, RankingService.weekly(chatId)); return; }
+
+        // In group chats, ignore ordinary replies and conversation messages.
+        // Submissions and profile actions are private-chat only.
+        if (!msg.getChat().isUserChat()) return;
+
         if (msg.getChat().isUserChat() && !text.startsWith("/")) {
             try {
                 String expectedGame = expectedSubmissionGames.get(conversationKey);
