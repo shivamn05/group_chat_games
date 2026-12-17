@@ -2,6 +2,11 @@ package group_chat_games;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.TimeUnit;
+import java.time.DayOfWeek;
+import java.time.LocalTime;
 
 import org.telegram.telegrambots.bots.TelegramLongPollingBot;
 import org.telegram.telegrambots.meta.api.methods.send.SendMessage;
@@ -15,8 +20,12 @@ public class GameBot extends TelegramLongPollingBot {
     private final Map<String, GameSubmission> pendingSubmissions = new ConcurrentHashMap<>();
     private final Map<String, String> expectedSubmissionGames = new ConcurrentHashMap<>();
     private final Map<Long, Long> lastRequest = new ConcurrentHashMap<>();
+    private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
 
-    public GameBot(String token) { this.token = token; }
+    public GameBot(String token) {
+        this.token = token;
+        scheduler.scheduleAtFixedRate(this::runAnnouncementJob, 30, 60, TimeUnit.SECONDS);
+    }
 
     @Override
     public String getBotUsername() {
@@ -181,6 +190,18 @@ public class GameBot extends TelegramLongPollingBot {
         KeyboardRow row = new KeyboardRow(); 
         for (String label : labels) row.add(label); 
         return row; 
+    }
+
+    private void runAnnouncementJob() {
+        try {
+            var now = java.time.ZonedDateTime.now(BusinessTime.ZONE);
+            if (now.getDayOfWeek() != DayOfWeek.SUNDAY || now.toLocalTime().isBefore(LocalTime.of(22, 0))) return;
+            var weekStart = BusinessTime.weekStart(now.toLocalDate());
+            for (long chatId : Database.allGroupChats()) {
+                if (!Database.claimWeeklyAnnouncement(chatId, weekStart)) continue;
+                send(chatId, RankingService.weekly(chatId));
+            }
+        } catch (Exception e) { System.err.println("Could not calculate weekly rankings: " + e.getMessage()); }
     }
 
     private String welcomeMessage() {

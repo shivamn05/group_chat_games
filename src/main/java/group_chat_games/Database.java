@@ -63,6 +63,7 @@ public final class Database {
             s.executeUpdate("CREATE TABLE IF NOT EXISTS weekly_rankings (id INTEGER PRIMARY KEY AUTOINCREMENT, player_id INTEGER NOT NULL REFERENCES players(id), week_start TEXT NOT NULL, total_points INTEGER NOT NULL, rank INTEGER NOT NULL, announced_at TEXT, UNIQUE(player_id, week_start))");
             s.executeUpdate("CREATE TABLE IF NOT EXISTS admin_actions (id INTEGER PRIMARY KEY AUTOINCREMENT, admin_id INTEGER NOT NULL, action_type TEXT NOT NULL, target_id INTEGER, reason TEXT, created_at TEXT NOT NULL)");
             s.executeUpdate("CREATE TABLE IF NOT EXISTS chat_metadata (chat_id INTEGER PRIMARY KEY, chat_title TEXT NOT NULL, updated_at TEXT NOT NULL)");
+            s.executeUpdate("CREATE TABLE IF NOT EXISTS weekly_announcements (week_start TEXT PRIMARY KEY, announced_at TEXT NOT NULL)");
             addColumnIfMissing(s, "players", "chat_type", "TEXT NOT NULL DEFAULT 'group'");
             addColumnIfMissing(s, "daily_submissions", "puzzle_number", "INTEGER NOT NULL DEFAULT 0");
             try (PreparedStatement p = c.prepareStatement("INSERT OR IGNORE INTO games(code, name) VALUES (?, ?)")) {
@@ -142,6 +143,27 @@ public final class Database {
     public static String chatTitle(long chatId) {
         try (Connection c = connect(chatId); PreparedStatement p = c.prepareStatement("SELECT chat_title FROM chat_metadata WHERE chat_id=?")) {
             p.setLong(1, chatId); try (ResultSet r = p.executeQuery()) { return r.next() ? r.getString(1) : "Group " + chatId; }
+        } catch (SQLException e) { throw new IllegalStateException(e); }
+    }
+
+    public static java.util.List<Long> allGroupChats() {
+        java.util.List<Long> result = new java.util.ArrayList<>();
+        try (var paths = java.nio.file.Files.list(DATABASE_DIRECTORY)) {
+            paths.filter(p -> p.getFileName().toString().startsWith("chat_") && p.toString().endsWith(".db")).forEach(path -> {
+                try {
+                    long chatId = Long.parseLong(path.getFileName().toString().replace("chat_", "").replace(".db", ""));
+                    try (Connection c = connect(chatId); PreparedStatement p = c.prepareStatement("SELECT 1 FROM players WHERE chat_type IN ('group','supergroup') LIMIT 1")) {
+                        if (p.executeQuery().next()) result.add(chatId);
+                    }
+                } catch (Exception ignored) { }
+            });
+        } catch (java.io.IOException e) { throw new IllegalStateException(e); }
+        return result;
+    }
+
+    public static boolean claimWeeklyAnnouncement(long chatId, java.time.LocalDate weekStart) {
+        try (Connection c = connect(chatId); PreparedStatement p = c.prepareStatement("INSERT OR IGNORE INTO weekly_announcements(week_start, announced_at) VALUES(?,?)")) {
+            p.setString(1, weekStart.toString()); p.setString(2, BusinessTime.nowUtc().toString()); return p.executeUpdate() == 1;
         } catch (SQLException e) { throw new IllegalStateException(e); }
     }
 
