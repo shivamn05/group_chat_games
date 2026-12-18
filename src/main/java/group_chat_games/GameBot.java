@@ -194,7 +194,7 @@ public class GameBot extends TelegramLongPollingBot {
         ReplyKeyboardMarkup keyboard = new ReplyKeyboardMarkup();
         keyboard.setResizeKeyboard(true);
         if (groupChat) {
-            keyboard.setKeyboard(java.util.List.of(row("/daily", "/weekly", "/statistics")));
+            keyboard.setKeyboard(new java.util.ArrayList<>(java.util.List.of(row("/daily", "/weekly", "/statistics"))));
             keyboard.getKeyboard().add(row("/games"));
         } else {
             keyboard.setKeyboard(java.util.List.of(
