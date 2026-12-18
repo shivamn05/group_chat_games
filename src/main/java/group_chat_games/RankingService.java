@@ -75,7 +75,7 @@ public final class RankingService {
     private static int scalar(long chatId,String sql,String... args){try(Connection c=Database.connect(chatId);PreparedStatement p=c.prepareStatement(sql)){for(int i=0;i<args.length;i++)p.setString(i+1,args[i]);try(ResultSet r=p.executeQuery()){return r.next()?r.getInt(1):0;}}catch(SQLException e){throw new IllegalStateException(e);}}
     private static String scalarText(long chatId,String sql,String... args){try(Connection c=Database.connect(chatId);PreparedStatement p=c.prepareStatement(sql)){for(int i=0;i<args.length;i++)p.setString(i+1,args[i]);try(ResultSet r=p.executeQuery()){return r.next()?r.getString(1):null;}}catch(SQLException e){throw new IllegalStateException(e);}}
     private static String decimal(long chatId,String sql,String... args){try(Connection c=Database.connect(chatId);PreparedStatement p=c.prepareStatement(sql)){for(int i=0;i<args.length;i++)p.setString(i+1,args[i]);try(ResultSet r=p.executeQuery()){if(!r.next()||r.getObject(1)==null)return "0";return String.format(Locale.ROOT,"%.1f",r.getDouble(1));}}catch(SQLException e){throw new IllegalStateException(e);}}
-    private static String valueOrText(long chatId,String sql,String a,String b){String v=scalarText(chatId,sql,a);return v==null?b:v;}
+    private static String valueOrText(long chatId,String sql,String a,String b,String fallback){String v=scalarText(chatId,sql,a,b);return v==null?fallback:v;}
 
     public static String weekly(long chatId) {
         LocalDate week = BusinessTime.currentWeekStart();
