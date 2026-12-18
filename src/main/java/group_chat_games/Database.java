@@ -179,6 +179,9 @@ public final class Database {
     }
 
     public static void setGameActive(long chatId, String game, boolean active) {
+        if (!active && activeGames(chatId).entrySet().stream().filter(java.util.Map.Entry::getValue).count() <= 1) {
+            throw new IllegalArgumentException("At least one game must remain active in this group.");
+        }
         try (Connection c=connect(chatId); PreparedStatement p=c.prepareStatement("UPDATE active_games SET is_active=? WHERE game=?")){p.setBoolean(1,active);p.setString(2,game);p.executeUpdate();}
         catch(SQLException e){throw new IllegalStateException(e);}
     }

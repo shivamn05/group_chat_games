@@ -10,6 +10,7 @@ import java.time.LocalTime;
 
 import org.telegram.telegrambots.bots.TelegramLongPollingBot;
 import org.telegram.telegrambots.meta.api.methods.send.SendMessage;
+import org.telegram.telegrambots.meta.api.methods.AnswerCallbackQuery;
 import org.telegram.telegrambots.meta.api.methods.groupadministration.GetChatMember;
 import org.telegram.telegrambots.meta.api.objects.Update;
 import org.telegram.telegrambots.meta.api.objects.replykeyboard.ReplyKeyboardMarkup;
@@ -231,7 +232,15 @@ public class GameBot extends TelegramLongPollingBot {
         var callback=update.getCallbackQuery(); String data=callback.getData(); long chatId=callback.getMessage().getChatId(); long userId=callback.getFrom().getId();
         if (!data.startsWith("game:") && !data.equals("games:save")) return;
         if (!isAdmin(chatId,userId)) { send(chatId,"Only group administrators can change the active games."); return; }
-        if (data.startsWith("game:")) { String game=data.substring(5); var active=Database.activeGames(chatId); Database.setGameActive(chatId,game,!active.get(game)); showGamesMenu(chatId,userId); }
+        if (data.startsWith("game:")) {
+            String game=data.substring(5); var active=Database.activeGames(chatId);
+            try { Database.setGameActive(chatId,game,!active.get(game)); showGamesMenu(chatId,userId); }
+            catch (IllegalArgumentException e) {
+                send(chatId,e.getMessage());
+                try { execute(AnswerCallbackQuery.builder().callbackQueryId(callback.getId()).text(e.getMessage()).showAlert(true).build()); }
+                catch (Exception ignored) { }
+            }
+        }
         else send(chatId,"✅ Active games saved for this group.");
     }
 
