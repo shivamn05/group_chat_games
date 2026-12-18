@@ -10,7 +10,6 @@ import java.time.LocalTime;
 
 import org.telegram.telegrambots.bots.TelegramLongPollingBot;
 import org.telegram.telegrambots.meta.api.methods.send.SendMessage;
-import org.telegram.telegrambots.meta.api.methods.AnswerCallbackQuery;
 import org.telegram.telegrambots.meta.api.methods.groupadministration.GetChatMember;
 import org.telegram.telegrambots.meta.api.objects.Update;
 import org.telegram.telegrambots.meta.api.objects.replykeyboard.ReplyKeyboardMarkup;
@@ -237,8 +236,6 @@ public class GameBot extends TelegramLongPollingBot {
             try { Database.setGameActive(chatId,game,!active.get(game)); showGamesMenu(chatId,userId); }
             catch (IllegalArgumentException e) {
                 send(chatId,e.getMessage());
-                try { execute(AnswerCallbackQuery.builder().callbackQueryId(callback.getId()).text(e.getMessage()).showAlert(true).build()); }
-                catch (Exception ignored) { }
             }
         }
         else send(chatId,"✅ Active games saved for this group.");
