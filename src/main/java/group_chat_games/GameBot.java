@@ -10,9 +10,12 @@ import java.time.LocalTime;
 
 import org.telegram.telegrambots.bots.TelegramLongPollingBot;
 import org.telegram.telegrambots.meta.api.methods.send.SendMessage;
+import org.telegram.telegrambots.meta.api.methods.groupadministration.GetChatMember;
 import org.telegram.telegrambots.meta.api.objects.Update;
 import org.telegram.telegrambots.meta.api.objects.replykeyboard.ReplyKeyboardMarkup;
 import org.telegram.telegrambots.meta.api.objects.replykeyboard.buttons.KeyboardRow;
+import org.telegram.telegrambots.meta.api.objects.replykeyboard.InlineKeyboardMarkup;
+import org.telegram.telegrambots.meta.api.objects.replykeyboard.buttons.InlineKeyboardButton;
 
 public class GameBot extends TelegramLongPollingBot {
     private final String token;
@@ -39,6 +42,7 @@ public class GameBot extends TelegramLongPollingBot {
 
     @Override
     public void onUpdateReceived(Update update) {
+        if (update.hasCallbackQuery()) { handleGamesCallback(update); return; }
         if (update.hasMyChatMember()) {
             var membership = update.getMyChatMember();
             long chatId = membership.getChat().getId();
@@ -135,6 +139,7 @@ public class GameBot extends TelegramLongPollingBot {
                     "<b>🦐 Krillion &amp; 🔗 Chainle</b>\nWeekly ranking:\n1st: 5 points\n2nd: 4 points\n3rd: 3 points\n4th: 2 points\n5th: 1 point\n6th or lower: 0 points");
             return;
         }
+        if (text.equalsIgnoreCase("/games") && !msg.getChat().isUserChat()) { showGamesMenu(chatId, id); return; }
         if (text.equalsIgnoreCase("/setname") || text.contains("Change Username")) {
             awaitingName.put(chatId + ":" + id, true);
             send(chatId, "Enter your new leaderboard username.");
@@ -204,6 +209,28 @@ public class GameBot extends TelegramLongPollingBot {
         KeyboardRow row = new KeyboardRow(); 
         for (String label : labels) row.add(label); 
         return row; 
+    }
+
+    private void showGamesMenu(long chatId, long userId) {
+        if (!isAdmin(chatId, userId)) { send(chatId, "Only group administrators can change the active games."); return; }
+        InlineKeyboardMarkup markup = new InlineKeyboardMarkup();
+        java.util.List<java.util.List<InlineKeyboardButton>> rows = new java.util.ArrayList<>();
+        for (var game : Database.activeGames(chatId).entrySet()) rows.add(java.util.List.of(InlineKeyboardButton.builder().text((game.getValue()?"✅ ":"⬜ ")+game.getKey()).callbackData("game:"+game.getKey()).build()));
+        rows.add(java.util.List.of(InlineKeyboardButton.builder().text("💾 Save").callbackData("games:save").build())); markup.setKeyboard(rows);
+        try { execute(SendMessage.builder().chatId(String.valueOf(chatId)).text("🎮 Select the active games for this group:").replyMarkup(markup).build()); } catch(Exception e){System.err.println(e.getMessage());}
+    }
+
+    private boolean isAdmin(long chatId, long userId) {
+        try { var member=execute(GetChatMember.builder().chatId(String.valueOf(chatId)).userId(userId).build()); return "administrator".equals(member.getStatus()) || "creator".equals(member.getStatus()); }
+        catch(Exception e){return false;}
+    }
+
+    private void handleGamesCallback(Update update) {
+        var callback=update.getCallbackQuery(); String data=callback.getData(); long chatId=callback.getMessage().getChatId(); long userId=callback.getFrom().getId();
+        if (!data.startsWith("game:") && !data.equals("games:save")) return;
+        if (!isAdmin(chatId,userId)) { send(chatId,"Only group administrators can change the active games."); return; }
+        if (data.startsWith("game:")) { String game=data.substring(5); var active=Database.activeGames(chatId); Database.setGameActive(chatId,game,!active.get(game)); showGamesMenu(chatId,userId); }
+        else send(chatId,"✅ Active games saved for this group.");
     }
 
     private void runAnnouncementJob() {

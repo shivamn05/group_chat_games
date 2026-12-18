@@ -64,6 +64,11 @@ public final class Database {
             s.executeUpdate("CREATE TABLE IF NOT EXISTS admin_actions (id INTEGER PRIMARY KEY AUTOINCREMENT, admin_id INTEGER NOT NULL, action_type TEXT NOT NULL, target_id INTEGER, reason TEXT, created_at TEXT NOT NULL)");
             s.executeUpdate("CREATE TABLE IF NOT EXISTS chat_metadata (chat_id INTEGER PRIMARY KEY, chat_title TEXT NOT NULL, updated_at TEXT NOT NULL)");
             s.executeUpdate("CREATE TABLE IF NOT EXISTS weekly_announcements (week_start TEXT PRIMARY KEY, announced_at TEXT NOT NULL)");
+            s.executeUpdate("CREATE TABLE IF NOT EXISTS active_games (game TEXT PRIMARY KEY, is_active INTEGER NOT NULL DEFAULT 1)");
+            try (PreparedStatement p = c.prepareStatement("INSERT OR IGNORE INTO active_games(game,is_active) VALUES(?,1)")) {
+                for (String game : new String[]{"wordle", "connections", "krillion", "chainle"}) { p.setString(1, game); p.addBatch(); }
+                p.executeBatch();
+            }
             addColumnIfMissing(s, "players", "chat_type", "TEXT NOT NULL DEFAULT 'group'");
             addColumnIfMissing(s, "daily_submissions", "puzzle_number", "INTEGER NOT NULL DEFAULT 0");
             try (PreparedStatement p = c.prepareStatement("INSERT OR IGNORE INTO games(code, name) VALUES (?, ?)")) {
@@ -165,6 +170,17 @@ public final class Database {
         try (Connection c = connect(chatId); PreparedStatement p = c.prepareStatement("INSERT OR IGNORE INTO weekly_announcements(week_start, announced_at) VALUES(?,?)")) {
             p.setString(1, weekStart.toString()); p.setString(2, BusinessTime.nowUtc().toString()); return p.executeUpdate() == 1;
         } catch (SQLException e) { throw new IllegalStateException(e); }
+    }
+
+    public static java.util.Map<String, Boolean> activeGames(long chatId) {
+        java.util.Map<String, Boolean> games = new java.util.LinkedHashMap<>();
+        try (Connection c=connect(chatId); PreparedStatement p=c.prepareStatement("SELECT game,is_active FROM active_games ORDER BY CASE game WHEN 'wordle' THEN 1 WHEN 'connections' THEN 2 WHEN 'krillion' THEN 3 ELSE 4 END"); ResultSet r=p.executeQuery()) { while(r.next()) games.put(r.getString(1), r.getBoolean(2)); return games; }
+        catch(SQLException e){throw new IllegalStateException(e);}
+    }
+
+    public static void setGameActive(long chatId, String game, boolean active) {
+        try (Connection c=connect(chatId); PreparedStatement p=c.prepareStatement("UPDATE active_games SET is_active=? WHERE game=?")){p.setBoolean(1,active);p.setString(2,game);p.executeUpdate();}
+        catch(SQLException e){throw new IllegalStateException(e);}
     }
 
     public static boolean hasGlobalProfile(long telegramId) {
