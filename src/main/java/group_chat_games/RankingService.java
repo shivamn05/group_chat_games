@@ -156,7 +156,7 @@ public final class RankingService {
                     try (PreparedStatement points = c.prepareStatement("SELECT game, points FROM weekly_game_points WHERE player_id=? AND week_start=? ORDER BY game")) {
                         points.setLong(1, playerId); points.setString(2, week.toString());
                         try (ResultSet r = points.executeQuery()) {
-                            while (r.next()) out.append(title(r.getString("game"))).append(": ").append(r.getInt("points")).append(" points\n");
+                            while (r.next()) if (Boolean.TRUE.equals(Database.activeGames(chatId).get(r.getString("game")))) out.append(title(r.getString("game"))).append(": ").append(r.getInt("points")).append(" points\n");
                         }
                     }
                     try (PreparedStatement weekly = c.prepareStatement("SELECT rank, total_points FROM weekly_rankings WHERE player_id=? AND week_start=?")) {
@@ -214,6 +214,7 @@ public final class RankingService {
 
     public static void calculateWeekly(long chatId, LocalDate week) {
         try (Connection c = Database.connect(chatId)) {
+            var activeGames = Database.activeGames(chatId);
             c.setAutoCommit(false);
             try {
                 Map<Long, String> games = new HashMap<>();
@@ -223,7 +224,7 @@ public final class RankingService {
                     p.setString(1, week.toString()); p.setString(2, week.plusDays(6).toString());
                     try (ResultSet rs = p.executeQuery()) {
                         Map<Long, List<Integer>> krillionScores = new HashMap<>(), chainleScores = new HashMap<>(); Map<Long, Integer> wordle = new HashMap<>(), connections = new HashMap<>();
-                        while (rs.next()) { long id=rs.getLong("player_id"); String game=rs.getString("game"); if (game==null) continue;
+                        while (rs.next()) { long id=rs.getLong("player_id"); String game=rs.getString("game"); if (game==null || !Boolean.TRUE.equals(activeGames.get(game))) continue;
                             if ("wordle".equals(game) && rs.getBoolean("is_win")) { int g=rs.getInt("guesses"); wordle.merge(id, g<=2?3:g<=4?2:1, Integer::sum); }
                             if ("connections".equals(game) && rs.getBoolean("is_win")) connections.merge(id, 1, Integer::sum);
                             if ("krillion".equals(game) && rs.getObject("score")!=null) krillionScores.computeIfAbsent(id,k->new ArrayList<>()).add(rs.getInt("score"));
