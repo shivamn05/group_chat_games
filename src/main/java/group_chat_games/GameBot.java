@@ -67,6 +67,7 @@ public class GameBot extends TelegramLongPollingBot {
         long id = user.getId();
         String text = msg.getText().trim();
         String conversationKey = chatId + ":" + id;
+        Database.updatePlayerChatType(chatId, id, msg.getChat().getType());
         if (!msg.getChat().isUserChat()) Database.saveChatTitle(chatId, msg.getChat().getTitle());
         long now = System.currentTimeMillis();
         Long previous = lastRequest.put(id, now);

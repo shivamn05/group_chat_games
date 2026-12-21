@@ -138,6 +138,12 @@ public final class Database {
         } catch (SQLException e) { throw new IllegalStateException(e); }
     }
 
+    public static void updatePlayerChatType(long chatId, long telegramId, String chatType) {
+        try (Connection c = connect(chatId); PreparedStatement p = c.prepareStatement("UPDATE players SET chat_type=?, updated_at=? WHERE telegram_user_id=?")) {
+            p.setString(1, chatType); p.setString(2, BusinessTime.nowUtc().toString()); p.setLong(3, telegramId); p.executeUpdate();
+        } catch (SQLException e) { throw new IllegalStateException(e); }
+    }
+
     public static void saveChatTitle(long chatId, String title) {
         if (title == null || title.isBlank()) return;
         try (Connection c = connect(chatId); PreparedStatement p = c.prepareStatement("INSERT INTO chat_metadata(chat_id, chat_title, updated_at) VALUES(?,?,?) ON CONFLICT(chat_id) DO UPDATE SET chat_title=excluded.chat_title, updated_at=excluded.updated_at")) {
