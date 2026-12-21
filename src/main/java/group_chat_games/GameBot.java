@@ -7,6 +7,8 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
 import java.time.DayOfWeek;
 import java.time.LocalTime;
+import java.time.Duration;
+import java.time.ZonedDateTime;
 
 import org.telegram.telegrambots.bots.TelegramLongPollingBot;
 import org.telegram.telegrambots.meta.api.methods.send.SendMessage;
@@ -27,7 +29,7 @@ public class GameBot extends TelegramLongPollingBot {
 
     public GameBot(String token) {
         this.token = token;
-        scheduler.scheduleAtFixedRate(this::runAnnouncementJob, 30, 60, TimeUnit.SECONDS);
+        scheduleNextAnnouncement();
     }
 
     @Override
@@ -243,14 +245,25 @@ public class GameBot extends TelegramLongPollingBot {
 
     private void runAnnouncementJob() {
         try {
-            var now = java.time.ZonedDateTime.now(BusinessTime.ZONE);
-            if (now.getDayOfWeek() != DayOfWeek.SUNDAY || now.toLocalTime().isBefore(LocalTime.of(22, 0))) return;
+            var now = ZonedDateTime.now(BusinessTime.ZONE);
+            System.out.println("Weekly announcement job started at " + now);
             var weekStart = BusinessTime.weekStart(now.toLocalDate());
             for (long chatId : Database.allGroupChats()) {
                 if (!Database.claimWeeklyAnnouncement(chatId, weekStart)) continue;
                 send(chatId, RankingService.weeklyAnnouncement(chatId, weekStart));
             }
+            System.out.println("Weekly announcement job completed at " + ZonedDateTime.now(BusinessTime.ZONE));
         } catch (Exception e) { System.err.println("Could not calculate weekly rankings: " + e.getMessage()); }
+        finally { scheduleNextAnnouncement(); }
+    }
+
+    private void scheduleNextAnnouncement() {
+        ZonedDateTime now = ZonedDateTime.now(BusinessTime.ZONE);
+        ZonedDateTime target = now.with(DayOfWeek.SUNDAY).with(LocalTime.of(22, 0));
+        if (!target.isAfter(now)) target = target.plusWeeks(1);
+        long delayMillis = Math.max(1000, Duration.between(now, target).toMillis());
+        System.out.println("Next weekly announcement scheduled for " + target);
+        scheduler.schedule(this::runAnnouncementJob, delayMillis, TimeUnit.MILLISECONDS);
     }
 
     private String welcomeMessage() {
