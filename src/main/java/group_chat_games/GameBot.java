@@ -287,6 +287,11 @@ public class GameBot extends TelegramLongPollingBot {
                 "Group commands:\n\n" +
                 "📊 /daily — Show today’s leaderboards\n\n" +
                 "🏆 /weekly — Show the current weekly rankings\n\n" +
+                "📈 /statistics — Show group statistics\n\n" +
+                "Game selection:\n\n" +
+                "Group administrators can use /games to choose which games are active in this group.\n\n" +
+                "Inactive games will not appear in this group’s daily rankings, weekly rankings, statistics, or weekly announcements.\n\n" +
+                "Game selection only affects this group. Other groups can have different active games.\n\n" +
                 "You can also use the buttons below.";
     }
 
