@@ -100,9 +100,7 @@ public class GameBot extends TelegramLongPollingBot {
             handlePrivateSubmission(chatId, conversationKey, msg.getText());
             return;
         }
-        if (text.equalsIgnoreCase("/cancel")) { awaitingName.remove(chatId + ":" + id); sendMenu(chatId, "Cancelled.", !msg.getChat().isUserChat()); }
-        else if (Database.hasPlayer(chatId, id)) sendMenu(chatId, "Please choose an option from the menu.", !msg.getChat().isUserChat());
-        else { awaitingName.put(chatId + ":" + id, true); send(chatId, "Please choose your leaderboard username first."); }
+        handleFallback(chatId, id, text, !msg.getChat().isUserChat());
     }
 
     private void handleMembershipUpdate(Update update) {
@@ -218,6 +216,18 @@ public class GameBot extends TelegramLongPollingBot {
                 "<b>🟩 Wordle</b>\n1–2 guesses: 3 points\n3–4 guesses: 2 points\n5–6 guesses: 1 point\nDid not solve: 0 points\n\n" +
                 "<b>🟪 Connections</b>\nWeekly points are based on completed puzzles:\n5+ wins: 5 points\n4 wins: 4 points\n3 wins: 3 points\n2 wins: 2 points\n1 win: 1 point\n0 wins: 0 points\n\n" +
                 "<b>🦐 Krillion &amp; 🔗 Chainle</b>\nWeekly ranking:\n1st: 5 points\n2nd: 4 points\n3rd: 3 points\n4th: 2 points\n5th: 1 point\n6th or lower: 0 points");
+    }
+
+    private void handleFallback(long chatId, long userId, String text, boolean groupChat) {
+        if (BotCommand.from(text) == BotCommand.CANCEL) {
+            awaitingName.remove(chatId + ":" + userId);
+            sendMenu(chatId, "Cancelled.", groupChat);
+        } else if (Database.hasPlayer(chatId, userId)) {
+            sendMenu(chatId, "Please choose an option from the menu.", groupChat);
+        } else {
+            awaitingName.put(chatId + ":" + userId, true);
+            send(chatId, "Please choose your leaderboard username first.");
+        }
     }
 
     private boolean handleRankingCommand(long chatId, long userId, String text, BotCommand command, boolean groupChat) {
