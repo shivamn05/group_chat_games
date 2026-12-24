@@ -14,7 +14,7 @@ public final class RankingService {
         LocalDate date = BusinessTime.today();
         var activeGames = Database.activeGames(chatId);
         StringBuilder out = new StringBuilder("📊 Today's Leaderboards\n");
-        for (String game : List.of("wordle", "connections", "krillion", "chainle")) {
+        for (String game : Game.codes()) {
             if (!Boolean.TRUE.equals(activeGames.get(game))) continue;
             out.append("\n").append(title(game)).append("\n");
             try (Connection c = Database.connect(chatId)) {
@@ -51,15 +51,15 @@ public final class RankingService {
                 .append("Active players this week: ").append(activePlayers).append("\n")
                 .append("Active games: ").append(active.values().stream().filter(Boolean::booleanValue).count()).append("\n\n")
                 .append("<b>🎮 Today’s Game Statistics 🎮</b>\n\n");
-        for (String game : List.of("wordle", "connections", "krillion", "chainle")) {
+        for (String game : Game.codes()) {
             if (!Boolean.TRUE.equals(active.get(game))) continue;
             LocalDate date = BusinessTime.puzzleDate(game);
             int submitted = scalar(chatId, "SELECT COUNT(*) FROM daily_submissions WHERE game=? AND puzzle_date=? AND status='valid'", game, date.toString());
             out.append("<b>").append(title(game)).append("</b>: ").append(submitted).append(" / ").append(registered).append(" submitted\n");
-            if ("wordle".equals(game)) {
+            if (Game.WORDLE.code().equals(game)) {
                 int wins=scalar(chatId,"SELECT COUNT(*) FROM daily_submissions WHERE game=? AND puzzle_date=? AND status='valid' AND is_win=1",game,date.toString());
                 out.append("Successful results: ").append(wins).append("\nDid not solve: ").append(submitted-wins).append("\nAverage guesses: ").append(decimal(chatId,"SELECT AVG(guesses) FROM daily_submissions WHERE game=? AND puzzle_date=? AND status='valid' AND is_win=1",game,date.toString())).append("\nBest result: ").append(valueOrText(chatId,"SELECT MIN(guesses) FROM daily_submissions WHERE game=? AND puzzle_date=? AND status='valid' AND is_win=1",game,date.toString(),"No wins")).append("\n\n");
-            } else if ("connections".equals(game)) {
+            } else if (Game.CONNECTIONS.code().equals(game)) {
                 int wins=scalar(chatId,"SELECT COUNT(*) FROM daily_submissions WHERE game=? AND puzzle_date=? AND status='valid' AND is_win=1",game,date.toString());
                 out.append("Completed puzzles: ").append(wins).append("\nIncomplete puzzles: ").append(submitted-wins).append("\nAverage categories solved: ").append(decimal(chatId,"SELECT AVG(categories_solved) FROM daily_submissions WHERE game=? AND puzzle_date=? AND status='valid'",game,date.toString())).append("\nAverage mistakes: ").append(decimal(chatId,"SELECT AVG(mistakes) FROM daily_submissions WHERE game=? AND puzzle_date=? AND status='valid'",game,date.toString())).append("\n\n");
             } else {
@@ -136,7 +136,7 @@ public final class RankingService {
                 try (ResultSet p = player.executeQuery()) {
                     if (!p.next()) continue;
                     long playerId = p.getLong("id");
-                    for (String game : List.of("wordle", "connections", "krillion", "chainle")) {
+                    for (String game : Game.codes()) {
                         String rank = dailyPosition(c, playerId, game, BusinessTime.puzzleDate(game));
                         out.append(title(game)).append(": ").append(rank).append("\n");
                     }
@@ -174,7 +174,7 @@ public final class RankingService {
 
     private static void appendGlobalResults(StringBuilder out, long chatId, long telegramId) {
         try (Connection c = Database.connect(chatId)) {
-            for (String game : List.of("wordle", "connections", "krillion", "chainle")) {
+            for (String game : Game.codes()) {
                 String result = "Not submitted";
                 try (PreparedStatement p = c.prepareStatement("SELECT score, guesses, categories_solved, mistakes, is_win FROM daily_submissions d JOIN players pl ON pl.id=d.player_id WHERE pl.telegram_user_id=? AND d.game=? AND d.puzzle_date=?")) {
                     p.setLong(1, telegramId); p.setString(2, game); p.setString(3, BusinessTime.puzzleDate(game).toString());
@@ -186,8 +186,8 @@ public final class RankingService {
     }
 
     private static String resultText(String game, ResultSet r) throws SQLException {
-        if ("wordle".equals(game)) return r.getBoolean("is_win") ? r.getInt("guesses") + " guesses" : "Did not solve";
-        if ("connections".equals(game)) return r.getInt("categories_solved") + " categories, " + r.getInt("mistakes") + " mistake" + (r.getInt("mistakes") == 1 ? "" : "s");
+        if (Game.WORDLE.code().equals(game)) return r.getBoolean("is_win") ? r.getInt("guesses") + " guesses" : "Did not solve";
+        if (Game.CONNECTIONS.code().equals(game)) return r.getInt("categories_solved") + " categories, " + r.getInt("mistakes") + " mistake" + (r.getInt("mistakes") == 1 ? "" : "s");
         return r.getInt("score") + " points";
     }
 
@@ -225,10 +225,10 @@ public final class RankingService {
                     try (ResultSet rs = p.executeQuery()) {
                         Map<Long, List<Integer>> krillionScores = new HashMap<>(), chainleScores = new HashMap<>(); Map<Long, Integer> wordle = new HashMap<>(), connections = new HashMap<>();
                         while (rs.next()) { long id=rs.getLong("player_id"); String game=rs.getString("game"); if (game==null || !Boolean.TRUE.equals(activeGames.get(game))) continue;
-                            if ("wordle".equals(game) && rs.getBoolean("is_win")) { int g=rs.getInt("guesses"); wordle.merge(id, g<=2?3:g<=4?2:1, Integer::sum); }
-                            if ("connections".equals(game) && rs.getBoolean("is_win")) connections.merge(id, 1, Integer::sum);
-                            if ("krillion".equals(game) && rs.getObject("score")!=null) krillionScores.computeIfAbsent(id,k->new ArrayList<>()).add(rs.getInt("score"));
-                            if ("chainle".equals(game) && rs.getObject("score")!=null) chainleScores.computeIfAbsent(id,k->new ArrayList<>()).add(rs.getInt("score"));
+                            if (Game.WORDLE.code().equals(game) && rs.getBoolean("is_win")) { int g=rs.getInt("guesses"); wordle.merge(id, g<=2?3:g<=4?2:1, Integer::sum); }
+                            if (Game.CONNECTIONS.code().equals(game) && rs.getBoolean("is_win")) connections.merge(id, 1, Integer::sum);
+                            if (Game.KRILLION.code().equals(game) && rs.getObject("score")!=null) krillionScores.computeIfAbsent(id,k->new ArrayList<>()).add(rs.getInt("score"));
+                            if (Game.CHAINLE.code().equals(game) && rs.getObject("score")!=null) chainleScores.computeIfAbsent(id,k->new ArrayList<>()).add(rs.getInt("score"));
                         }
                         for (long id : allPlayerIds(c)) { EnumMap<Game,Integer> m=new EnumMap<>(Game.class); m.put(Game.WORDLE,wordle.getOrDefault(id,0)); m.put(Game.CONNECTIONS,Math.min(5,connections.getOrDefault(id,0))); m.put(Game.KRILLION,0); m.put(Game.CHAINLE,0); points.put(id,m); }
                         assignRankPoints(krillionScores, points, Game.KRILLION);
@@ -237,7 +237,7 @@ public final class RankingService {
                 }
                 try (PreparedStatement del=c.prepareStatement("DELETE FROM weekly_game_points WHERE week_start=?")) { del.setString(1,week.toString()); del.executeUpdate(); }
                 try (PreparedStatement ins=c.prepareStatement("INSERT INTO weekly_game_points(player_id,game,week_start,points,calculated_at) VALUES(?,?,?,?,?)")) {
-                    for (var e:points.entrySet()) for (var g:e.getValue().entrySet()) { ins.setLong(1,e.getKey()); ins.setString(2,g.getKey().code); ins.setString(3,week.toString()); ins.setInt(4,g.getValue()); ins.setString(5,BusinessTime.nowUtc().toString()); ins.addBatch(); } ins.executeBatch();
+                    for (var e:points.entrySet()) for (var g:e.getValue().entrySet()) { ins.setLong(1,e.getKey()); ins.setString(2,g.getKey().code()); ins.setString(3,week.toString()); ins.setInt(4,g.getValue()); ins.setString(5,BusinessTime.nowUtc().toString()); ins.addBatch(); } ins.executeBatch();
                 }
                 try (PreparedStatement del=c.prepareStatement("DELETE FROM weekly_rankings WHERE week_start=?")) { del.setString(1,week.toString()); del.executeUpdate(); }
                 List<Map.Entry<Long,Integer>> totals=new ArrayList<>(); for(var e:points.entrySet()) { int total=e.getValue().values().stream().mapToInt(Integer::intValue).sum(); if(total>0) totals.add(Map.entry(e.getKey(),total)); } totals.sort((a,b)->Integer.compare(b.getValue(),a.getValue()));
@@ -249,6 +249,5 @@ public final class RankingService {
 
     private static void assignRankPoints(Map<Long,List<Integer>> scores, Map<Long,EnumMap<Game,Integer>> points, Game target) { List<Map.Entry<Long,Integer>> list=new ArrayList<>(); for(var e:scores.entrySet()) if(!e.getValue().isEmpty()) list.add(Map.entry(e.getKey(),e.getValue().stream().mapToInt(Integer::intValue).sum())); list.sort((a,b)->Integer.compare(b.getValue(),a.getValue())); int previousScore=Integer.MIN_VALUE; int rank=0; for(int i=0;i<list.size();i++){int score=list.get(i).getValue(); if(score!=previousScore) rank=i+1; points.get(list.get(i).getKey()).put(target,rank<=5?6-rank:0); previousScore=score;} }
     private static List<Long> allPlayerIds(Connection c) throws SQLException { List<Long> ids=new ArrayList<>(); try(Statement s=c.createStatement(); ResultSet r=s.executeQuery("SELECT id FROM players WHERE is_active=1")){while(r.next())ids.add(r.getLong(1));} return ids; }
-    private static String title(String g){return switch(g){case "wordle"->"🟩 Wordle";case "connections"->"🟪 Connections";case "krillion"->"🦐 Krillion";default->"🔗 Chainle";};}
-    private enum Game { WORDLE("wordle"), CONNECTIONS("connections"), KRILLION("krillion"), CHAINLE("chainle"); final String code; Game(String c){code=c;} }
+    private static String title(String game) { return Game.fromCode(game).title(); }
 }
