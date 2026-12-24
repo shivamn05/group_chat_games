@@ -295,7 +295,7 @@ public class GameBot extends TelegramLongPollingBot {
     }
 
     private void showGamesMenu(long chatId, long userId) {
-        if (!isAdmin(chatId, userId)) { send(chatId, "Only group administrators can change the active games."); return; }
+        if (!isAdmin(chatId, userId)) { send(chatId, BotMessages.ADMIN_ONLY_GAMES); return; }
         InlineKeyboardMarkup markup = new InlineKeyboardMarkup();
         java.util.List<java.util.List<InlineKeyboardButton>> rows = new java.util.ArrayList<>();
         for (var game : Database.activeGames(chatId).entrySet()) rows.add(java.util.List.of(InlineKeyboardButton.builder().text((game.getValue()?"✅ ":"⬜ ")+game.getKey()).callbackData("game:"+game.getKey()).build()));
@@ -311,7 +311,7 @@ public class GameBot extends TelegramLongPollingBot {
     private void handleGamesCallback(Update update) {
         var callback=update.getCallbackQuery(); String data=callback.getData(); long chatId=callback.getMessage().getChatId(); long userId=callback.getFrom().getId();
         if (!data.startsWith("game:") && !data.equals("games:save")) return;
-        if (!isAdmin(chatId,userId)) { send(chatId,"Only group administrators can change the active games."); return; }
+        if (!isAdmin(chatId,userId)) { send(chatId, BotMessages.ADMIN_ONLY_GAMES); return; }
         if (data.startsWith("game:")) {
             String game=data.substring(5); var active=Database.activeGames(chatId);
             try { Database.setGameActive(chatId,game,!active.get(game)); showGamesMenu(chatId,userId); }
@@ -319,7 +319,7 @@ public class GameBot extends TelegramLongPollingBot {
                 send(chatId,e.getMessage());
             }
         }
-        else send(chatId,"✅ Active games saved for this group.");
+        else send(chatId, BotMessages.GAMES_SAVED);
     }
 
     private void runAnnouncementJob() {
@@ -403,7 +403,7 @@ public class GameBot extends TelegramLongPollingBot {
         keyboard.setKeyboard(java.util.List.of(row("✅ Confirm", "❌ Cancel")));
         try {
             execute(SendMessage.builder().chatId(String.valueOf(chatId))
-                    .text("I found:\n\nGame: " + submission.game() + "\nPuzzle: #" + submission.puzzleNumber() + "\nResult: " + result + "\nDate: " + submission.puzzleDate() + "\n\nSave this result?")
+                    .text(BotMessages.confirmation(submission, result))
                     .replyMarkup(keyboard).build());
         } catch (Exception e) { System.err.println("Could not send confirmation: " + e.getMessage()); }
     }
@@ -412,7 +412,7 @@ public class GameBot extends TelegramLongPollingBot {
         GameSubmission submission = pendingSubmissions.remove(conversationKey);
         if (submission == null) {
             expectedSubmissionGames.remove(conversationKey);
-            sendMenu(chatId, "There is no pending submission to confirm.", false);
+            sendMenu(chatId, BotMessages.NO_PENDING_SUBMISSION, false);
             return;
         }
         expectedSubmissionGames.remove(conversationKey);
@@ -422,12 +422,12 @@ public class GameBot extends TelegramLongPollingBot {
             Database.saveGlobalSubmission(telegramId, submission);
             var groupChats = Database.groupChatsForPlayer(telegramId);
             if (groupChats.isEmpty()) {
-                sendMenu(chatId, "Your result was read, but you are not registered in any group. Send /start in each group where you want to participate.", false);
+                sendMenu(chatId, BotMessages.unregisteredSubmission(), false);
                 return;
             }
             int saved = 0;
             for (long groupChat : groupChats) { Database.saveSubmission(groupChat, telegramId, submission); saved++; }
-            sendMenu(chatId, "Saved your " + submission.game() + " result to " + saved + " group ranking(s).", false);
+            sendMenu(chatId, BotMessages.savedSubmission(submission.game(), saved), false);
         } catch (IllegalArgumentException e) { sendMenu(chatId, e.getMessage(), false); }
     }
 
