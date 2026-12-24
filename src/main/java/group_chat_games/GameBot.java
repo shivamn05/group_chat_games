@@ -72,8 +72,9 @@ public class GameBot extends TelegramLongPollingBot {
         long now = System.currentTimeMillis();
         Long previous = lastRequest.put(id, now);
         if (previous != null && now - previous < 500) return;
+        BotCommand command = BotCommand.from(text);
 
-        if (text.equalsIgnoreCase("/start") || text.toLowerCase().startsWith("/start ")) {
+        if (command == BotCommand.START) {
             if (!Database.hasPlayer(chatId, id)) {
                 if (Database.hasGlobalProfile(id)) {
                     Database.createPlayer(chatId, id, Database.globalName(id), user.getUserName(), msg.getChat().getType());
@@ -116,13 +117,13 @@ public class GameBot extends TelegramLongPollingBot {
             sendMenu(chatId, "Submission cancelled.", !msg.getChat().isUserChat());
             return;
         }
-        if (text.equalsIgnoreCase("/submit") || text.equalsIgnoreCase("/wordle") || text.equalsIgnoreCase("/connections") || text.equalsIgnoreCase("/krillion") || text.equalsIgnoreCase("/chainle") || isGameMenuButton(text)) {
+        if (command == BotCommand.SUBMIT || command == BotCommand.WORDLE || command == BotCommand.CONNECTIONS || command == BotCommand.KRILLION || command == BotCommand.CHAINLE || isGameMenuButton(text)) {
             String requestedGame = gameFromMenuButton(text);
             if (requestedGame != null) expectedSubmissionGames.put(conversationKey, requestedGame.toLowerCase());
-            else if (text.equalsIgnoreCase("/wordle")) expectedSubmissionGames.put(conversationKey, "wordle");
-            else if (text.equalsIgnoreCase("/connections")) expectedSubmissionGames.put(conversationKey, "connections");
-            else if (text.equalsIgnoreCase("/krillion")) expectedSubmissionGames.put(conversationKey, "krillion");
-            else if (text.equalsIgnoreCase("/chainle")) expectedSubmissionGames.put(conversationKey, "chainle");
+            else if (command == BotCommand.WORDLE) expectedSubmissionGames.put(conversationKey, Game.WORDLE.code());
+            else if (command == BotCommand.CONNECTIONS) expectedSubmissionGames.put(conversationKey, Game.CONNECTIONS.code());
+            else if (command == BotCommand.KRILLION) expectedSubmissionGames.put(conversationKey, Game.KRILLION.code());
+            else if (command == BotCommand.CHAINLE) expectedSubmissionGames.put(conversationKey, Game.CHAINLE.code());
             else expectedSubmissionGames.remove(conversationKey);
             send(chatId, requestedGame == null
                     ? "Paste your copied Wordle, Connections, Krillion, or Chainle result here."
@@ -142,19 +143,19 @@ public class GameBot extends TelegramLongPollingBot {
                     "<b>🦐 Krillion &amp; 🔗 Chainle</b>\nWeekly ranking:\n1st: 5 points\n2nd: 4 points\n3rd: 3 points\n4th: 2 points\n5th: 1 point\n6th or lower: 0 points");
             return;
         }
-        if (text.equalsIgnoreCase("/games") && !msg.getChat().isUserChat()) { showGamesMenu(chatId, id); return; }
-        if (text.equalsIgnoreCase("/setname") || text.contains("Change Username")) {
+        if (command == BotCommand.GAMES && !msg.getChat().isUserChat()) { showGamesMenu(chatId, id); return; }
+        if (command == BotCommand.SET_NAME || text.contains("Change Username")) {
             awaitingName.put(chatId + ":" + id, true);
             send(chatId, "Enter your new leaderboard username.");
             return;
         }
-        if (text.equalsIgnoreCase("/me") || text.contains("My Results")) {
+        if (command == BotCommand.ME || text.contains("My Results")) {
             sendHtml(chatId, RankingService.personalForPlayer(id));
             return;
         }
-        if (text.equalsIgnoreCase("/today") || text.toLowerCase().startsWith("/daily") || text.contains("Today's Leaderboards")) { send(chatId, RankingService.today(chatId)); return; }
-        if (text.toLowerCase().startsWith("/weekly") || text.contains("Weekly Rankings")) { send(chatId, RankingService.weekly(chatId)); return; }
-        if (text.equalsIgnoreCase("/statistics") && !msg.getChat().isUserChat()) { sendHtml(chatId, RankingService.statistics(chatId)); return; }
+        if (command == BotCommand.TODAY || command == BotCommand.DAILY || text.contains("Today's Leaderboards")) { send(chatId, RankingService.today(chatId)); return; }
+        if (command == BotCommand.WEEKLY || text.contains("Weekly Rankings")) { send(chatId, RankingService.weekly(chatId)); return; }
+        if (command == BotCommand.STATISTICS && !msg.getChat().isUserChat()) { sendHtml(chatId, RankingService.statistics(chatId)); return; }
 
         // In group chats, ignore ordinary replies and conversation messages.
         // Submissions and profile actions are private-chat only.
