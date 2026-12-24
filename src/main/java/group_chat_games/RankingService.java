@@ -266,7 +266,7 @@ public final class RankingService {
         if (!rs.getBoolean("is_win") && (Game.WORDLE.code().equals(game) || Game.CONNECTIONS.code().equals(game))) return;
         if (Game.WORDLE.code().equals(game)) {
             int guesses = rs.getInt("guesses");
-            wordle.merge(playerId, guesses <= 2 ? 3 : guesses <= 4 ? 2 : 1, Integer::sum);
+            wordle.merge(playerId, Game.WORDLE.wordlePoints(guesses), Integer::sum);
         } else if (Game.CONNECTIONS.code().equals(game)) {
             connections.merge(playerId, 1, Integer::sum);
         } else if (Game.KRILLION.code().equals(game) && rs.getObject("score") != null) {

@@ -23,11 +23,7 @@ public final class DailyRankingService {
     }
 
     private static void appendGameLeaderboard(StringBuilder out, long chatId, String game, LocalDate date) {
-        String order = switch (game) {
-            case "wordle" -> "CASE WHEN is_win = 1 THEN 0 ELSE 1 END, guesses IS NULL, guesses ASC, submitted_at ASC";
-            case "connections" -> "categories_solved DESC, mistakes ASC, submitted_at ASC";
-            default -> "score DESC, submitted_at ASC";
-        };
+        String order = Game.fromCode(game).dailyOrder();
         String sql = "SELECT p.username, d.score, d.guesses, d.categories_solved, d.mistakes, d.is_win, d.submitted_at "
                 + "FROM daily_submissions d JOIN players p ON p.id=d.player_id "
                 + "WHERE d.game=? AND d.puzzle_date=? AND d.status='valid' ORDER BY " + order;
