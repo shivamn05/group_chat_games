@@ -262,6 +262,10 @@ public class GameBot extends TelegramLongPollingBot {
             showGamesMenu(chatId, userId);
             return true;
         }
+        if (command == BotCommand.CHANGE_ID && !groupChat) {
+            send(chatId, BotMessages.CHANGE_ID_GROUP_ONLY);
+            return true;
+        }
         if (command == BotCommand.SET_NAME || command == BotCommand.CHANGE_ID || text.contains("Change Username")) {
             awaitingName.put(conversationKey(chatId, userId), true);
             send(chatId, BotMessages.ENTER_USERNAME);

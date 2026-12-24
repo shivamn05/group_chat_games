@@ -11,6 +11,7 @@ public final class BotMessages {
     public static final String SUBMISSION_CANCELLED = "Submission cancelled.";
     public static final String CHOOSE_MENU_OPTION = "Please choose an option from the menu.";
     public static final String CHOOSE_USERNAME_FIRST = "Please choose your leaderboard username first.";
+    public static final String CHANGE_ID_GROUP_ONLY = "Use /changeID in the group where you want to change your leaderboard name.";
     public static final String ADMIN_ONLY_GAMES = "Only group administrators can change the active games.";
     public static final String GAMES_SAVED = "✅ Active games saved for this group.";
     public static final String NO_PENDING_SUBMISSION = "There is no pending submission to confirm.";
