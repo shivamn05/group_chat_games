@@ -236,15 +236,47 @@ public final class RankingService {
                     }
                 }
                 try (PreparedStatement del=c.prepareStatement("DELETE FROM weekly_game_points WHERE week_start=?")) { del.setString(1,week.toString()); del.executeUpdate(); }
-                try (PreparedStatement ins=c.prepareStatement("INSERT INTO weekly_game_points(player_id,game,week_start,points,calculated_at) VALUES(?,?,?,?,?)")) {
-                    for (var e:points.entrySet()) for (var g:e.getValue().entrySet()) { ins.setLong(1,e.getKey()); ins.setString(2,g.getKey().code()); ins.setString(3,week.toString()); ins.setInt(4,g.getValue()); ins.setString(5,BusinessTime.nowUtc().toString()); ins.addBatch(); } ins.executeBatch();
-                }
+                saveWeeklyGamePoints(c, points, week);
                 try (PreparedStatement del=c.prepareStatement("DELETE FROM weekly_rankings WHERE week_start=?")) { del.setString(1,week.toString()); del.executeUpdate(); }
                 List<Map.Entry<Long,Integer>> totals=new ArrayList<>(); for(var e:points.entrySet()) { int total=e.getValue().values().stream().mapToInt(Integer::intValue).sum(); if(total>0) totals.add(Map.entry(e.getKey(),total)); } totals.sort((a,b)->Integer.compare(b.getValue(),a.getValue()));
-                try (PreparedStatement ins=c.prepareStatement("INSERT INTO weekly_rankings(player_id,week_start,total_points,rank) VALUES(?,?,?,?)")) { int rank=0, previous=-1; for(int i=0;i<totals.size();i++){int total=totals.get(i).getValue(); if(total!=previous) rank=i+1; previous=total; ins.setLong(1,totals.get(i).getKey()); ins.setString(2,week.toString()); ins.setInt(3,total); ins.setInt(4,rank); ins.addBatch();} ins.executeBatch(); }
+                saveWeeklyRankings(c, totals, week);
                 c.commit();
             } catch (Exception e) { c.rollback(); throw e; } finally { c.setAutoCommit(true); }
         } catch (Exception e) { throw new IllegalStateException("Could not calculate weekly rankings", e); }
+    }
+
+    private static void saveWeeklyGamePoints(Connection c, Map<Long, EnumMap<Game, Integer>> points, LocalDate week) throws SQLException {
+        try (PreparedStatement ins = c.prepareStatement("INSERT INTO weekly_game_points(player_id,game,week_start,points,calculated_at) VALUES(?,?,?,?,?)")) {
+            for (var player : points.entrySet()) {
+                for (var game : player.getValue().entrySet()) {
+                    ins.setLong(1, player.getKey());
+                    ins.setString(2, game.getKey().code());
+                    ins.setString(3, week.toString());
+                    ins.setInt(4, game.getValue());
+                    ins.setString(5, BusinessTime.nowUtc().toString());
+                    ins.addBatch();
+                }
+            }
+            ins.executeBatch();
+        }
+    }
+
+    private static void saveWeeklyRankings(Connection c, List<Map.Entry<Long, Integer>> totals, LocalDate week) throws SQLException {
+        try (PreparedStatement ins = c.prepareStatement("INSERT INTO weekly_rankings(player_id,week_start,total_points,rank) VALUES(?,?,?,?)")) {
+            int rank = 0;
+            int previous = -1;
+            for (int i = 0; i < totals.size(); i++) {
+                int total = totals.get(i).getValue();
+                if (total != previous) rank = i + 1;
+                previous = total;
+                ins.setLong(1, totals.get(i).getKey());
+                ins.setString(2, week.toString());
+                ins.setInt(3, total);
+                ins.setInt(4, rank);
+                ins.addBatch();
+            }
+            ins.executeBatch();
+        }
     }
 
     private static void assignRankPoints(Map<Long,List<Integer>> scores, Map<Long,EnumMap<Game,Integer>> points, Game target) { List<Map.Entry<Long,Integer>> list=new ArrayList<>(); for(var e:scores.entrySet()) if(!e.getValue().isEmpty()) list.add(Map.entry(e.getKey(),e.getValue().stream().mapToInt(Integer::intValue).sum())); list.sort((a,b)->Integer.compare(b.getValue(),a.getValue())); int previousScore=Integer.MIN_VALUE; int rank=0; for(int i=0;i<list.size();i++){int score=list.get(i).getValue(); if(score!=previousScore) rank=i+1; points.get(list.get(i).getKey()).put(target,rank<=5?6-rank:0); previousScore=score;} }
