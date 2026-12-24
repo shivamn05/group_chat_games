@@ -379,7 +379,7 @@ public class GameBot extends TelegramLongPollingBot {
     private boolean isCancel(String text) { return "❌ Cancel".equals(text) || "/cancel".equalsIgnoreCase(text); }
 
     /** Telegram may address a group command as /command@BotUsername. */
-    private String normalizeCommand(String text) {
+    static String normalizeCommand(String text) {
         return text.replaceFirst("^(/[^\\s@]+)@[^\\s]+(?=\\s|$)", "$1");
     }
 

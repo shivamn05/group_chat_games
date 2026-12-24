@@ -20,4 +20,10 @@ class BotCommandTest {
     void ignoresUnknownText() {
         assertNull(BotCommand.from("hello there"));
     }
+
+    @Test
+    void removesTelegramBotAddressFromCommand() {
+        assertEquals("/games", GameBot.normalizeCommand("/games@GroupChatGameBot"));
+        assertEquals("/start username", GameBot.normalizeCommand("/start@GroupChatGameBot username"));
+    }
 }
