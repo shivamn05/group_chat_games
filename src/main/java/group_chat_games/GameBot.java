@@ -45,21 +45,7 @@ public class GameBot extends TelegramLongPollingBot {
     @Override
     public void onUpdateReceived(Update update) {
         if (update.hasCallbackQuery()) { handleGamesCallback(update); return; }
-        if (update.hasMyChatMember()) {
-            var membership = update.getMyChatMember();
-            long chatId = membership.getChat().getId();
-            String oldStatus = membership.getOldChatMember().getStatus();
-            String status = membership.getNewChatMember().getStatus();
-            if ("left".equals(status) || "kicked".equals(status)) {
-                Database.deleteChatDatabase(chatId);
-            } else if ("member".equals(status) || "administrator".equals(status)) {
-                Database.saveChatTitle(chatId, membership.getChat().getTitle());
-                if ("left".equals(oldStatus) || "kicked".equals(oldStatus) || "restricted".equals(oldStatus)) {
-                    sendMenu(chatId, welcomeMessage(), true);
-                }
-            }
-            return;
-        }
+        if (update.hasMyChatMember()) { handleMembershipUpdate(update); return; }
         if (!update.hasMessage() || !update.getMessage().hasText()) return;
         var msg = update.getMessage();
         var user = msg.getFrom();
@@ -182,6 +168,21 @@ public class GameBot extends TelegramLongPollingBot {
         if (text.equalsIgnoreCase("/cancel")) { awaitingName.remove(chatId + ":" + id); sendMenu(chatId, "Cancelled.", !msg.getChat().isUserChat()); }
         else if (Database.hasPlayer(chatId, id)) sendMenu(chatId, "Please choose an option from the menu.", !msg.getChat().isUserChat());
         else { awaitingName.put(chatId + ":" + id, true); send(chatId, "Please choose your leaderboard username first."); }
+    }
+
+    private void handleMembershipUpdate(Update update) {
+        var membership = update.getMyChatMember();
+        long chatId = membership.getChat().getId();
+        String oldStatus = membership.getOldChatMember().getStatus();
+        String status = membership.getNewChatMember().getStatus();
+        if ("left".equals(status) || "kicked".equals(status)) {
+            Database.deleteChatDatabase(chatId);
+        } else if ("member".equals(status) || "administrator".equals(status)) {
+            Database.saveChatTitle(chatId, membership.getChat().getTitle());
+            if ("left".equals(oldStatus) || "kicked".equals(oldStatus) || "restricted".equals(oldStatus)) {
+                sendMenu(chatId, welcomeMessage(), true);
+            }
+        }
     }
 
     private void send(long chatId, String text) {
