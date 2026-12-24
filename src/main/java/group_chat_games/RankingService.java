@@ -89,19 +89,7 @@ public final class RankingService {
         for (int index = 0; index < args.length; index++) statement.setString(index + 1, args[index]);
     }
 
-    public static String weekly(long chatId) {
-        LocalDate week = BusinessTime.currentWeekStart();
-        calculateWeekly(chatId, week);
-        StringBuilder out = new StringBuilder("🏆 Weekly Leaderboard\nWeek: ").append(week).append(" to ").append(week.plusDays(6)).append("\n\n");
-        try (Connection c = Database.connect(chatId); PreparedStatement p = c.prepareStatement("SELECT p.username, r.total_points, r.rank FROM weekly_rankings r JOIN players p ON p.id=r.player_id WHERE r.week_start=? ORDER BY r.rank, p.username")) {
-            p.setString(1, week.toString());
-            try (ResultSet rs = p.executeQuery()) {
-                int count = 0; while (rs.next()) { if (count++ < 5) out.append(rs.getInt("rank")).append(". ").append(rs.getString("username")).append(" — ").append(rs.getInt("total_points")).append(" points\n"); }
-                if (count == 0) out.append("No active members this week\n");
-            }
-        } catch (SQLException e) { throw new IllegalStateException(e); }
-        return out.toString();
-    }
+    public static String weekly(long chatId) { return WeeklyRankingService.current(chatId); }
 
     public static String weeklyAnnouncement(long chatId, LocalDate weekStart) {
         calculateWeekly(chatId, weekStart);
