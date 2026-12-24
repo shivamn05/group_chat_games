@@ -12,7 +12,10 @@ public final class RankingService {
 
     public static String today(long chatId) { return DailyRankingService.today(chatId); }
 
-    public static String statistics(long chatId) {
+    public static String statistics(long chatId) { return StatisticsService.statistics(chatId); }
+
+    // Kept temporarily during the extraction; callers use the service above.
+    private static String statisticsLegacy(long chatId) {
         var active = Database.activeGames(chatId);
         int registered = scalar(chatId, "SELECT COUNT(*) FROM players WHERE chat_type IN ('group','supergroup') AND is_active=1");
         LocalDate week = BusinessTime.currentWeekStart();
