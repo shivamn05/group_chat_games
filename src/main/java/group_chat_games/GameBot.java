@@ -83,16 +83,7 @@ public class GameBot extends TelegramLongPollingBot {
             return;
         }
         if (command == BotCommand.SUBMIT || command == BotCommand.WORDLE || command == BotCommand.CONNECTIONS || command == BotCommand.KRILLION || command == BotCommand.CHAINLE || isGameMenuButton(text)) {
-            String requestedGame = gameFromMenuButton(text);
-            if (requestedGame != null) expectedSubmissionGames.put(conversationKey, requestedGame.toLowerCase());
-            else if (command == BotCommand.WORDLE) expectedSubmissionGames.put(conversationKey, Game.WORDLE.code());
-            else if (command == BotCommand.CONNECTIONS) expectedSubmissionGames.put(conversationKey, Game.CONNECTIONS.code());
-            else if (command == BotCommand.KRILLION) expectedSubmissionGames.put(conversationKey, Game.KRILLION.code());
-            else if (command == BotCommand.CHAINLE) expectedSubmissionGames.put(conversationKey, Game.CHAINLE.code());
-            else expectedSubmissionGames.remove(conversationKey);
-            send(chatId, requestedGame == null
-                    ? "Paste your copied Wordle, Connections, Krillion, or Chainle result here."
-                    : "Paste your copied " + requestedGame + " result here.");
+            handleSubmissionCommand(chatId, conversationKey, command, text);
             return;
         }
         if (text.equalsIgnoreCase("/help") || text.contains("Help")) {
@@ -205,6 +196,26 @@ public class GameBot extends TelegramLongPollingBot {
             awaitingName.put(key, true);
             send(chatId, e.getMessage());
         }
+    }
+
+    private void handleSubmissionCommand(long chatId, String conversationKey, BotCommand command, String text) {
+        String requestedGame = gameFromMenuButton(text);
+        if (requestedGame != null) {
+            expectedSubmissionGames.put(conversationKey, requestedGame.toLowerCase());
+        } else if (command == BotCommand.WORDLE) {
+            expectedSubmissionGames.put(conversationKey, Game.WORDLE.code());
+        } else if (command == BotCommand.CONNECTIONS) {
+            expectedSubmissionGames.put(conversationKey, Game.CONNECTIONS.code());
+        } else if (command == BotCommand.KRILLION) {
+            expectedSubmissionGames.put(conversationKey, Game.KRILLION.code());
+        } else if (command == BotCommand.CHAINLE) {
+            expectedSubmissionGames.put(conversationKey, Game.CHAINLE.code());
+        } else {
+            expectedSubmissionGames.remove(conversationKey);
+        }
+        send(chatId, requestedGame == null
+                ? "Paste your copied Wordle, Connections, Krillion, or Chainle result here."
+                : "Paste your copied " + requestedGame + " result here.");
     }
 
     private void send(long chatId, String text) {
