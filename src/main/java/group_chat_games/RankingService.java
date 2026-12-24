@@ -225,10 +225,7 @@ public final class RankingService {
                     try (ResultSet rs = p.executeQuery()) {
                         Map<Long, List<Integer>> krillionScores = new HashMap<>(), chainleScores = new HashMap<>(); Map<Long, Integer> wordle = new HashMap<>(), connections = new HashMap<>();
                         while (rs.next()) { long id=rs.getLong("player_id"); String game=rs.getString("game"); if (game==null || !Boolean.TRUE.equals(activeGames.get(game))) continue;
-                            if (Game.WORDLE.code().equals(game) && rs.getBoolean("is_win")) { int g=rs.getInt("guesses"); wordle.merge(id, g<=2?3:g<=4?2:1, Integer::sum); }
-                            if (Game.CONNECTIONS.code().equals(game) && rs.getBoolean("is_win")) connections.merge(id, 1, Integer::sum);
-                            if (Game.KRILLION.code().equals(game) && rs.getObject("score")!=null) krillionScores.computeIfAbsent(id,k->new ArrayList<>()).add(rs.getInt("score"));
-                            if (Game.CHAINLE.code().equals(game) && rs.getObject("score")!=null) chainleScores.computeIfAbsent(id,k->new ArrayList<>()).add(rs.getInt("score"));
+                            addWeeklyScore(id, game, rs, wordle, connections, krillionScores, chainleScores);
                         }
                         for (long id : allPlayerIds(c)) { EnumMap<Game,Integer> m=new EnumMap<>(Game.class); m.put(Game.WORDLE,wordle.getOrDefault(id,0)); m.put(Game.CONNECTIONS,Math.min(5,connections.getOrDefault(id,0))); m.put(Game.KRILLION,0); m.put(Game.CHAINLE,0); points.put(id,m); }
                         assignRankPoints(krillionScores, points, Game.KRILLION);
@@ -258,6 +255,24 @@ public final class RankingService {
                 }
             }
             ins.executeBatch();
+        }
+    }
+
+    private static void addWeeklyScore(long playerId, String game, ResultSet rs,
+                                       Map<Long, Integer> wordle,
+                                       Map<Long, Integer> connections,
+                                       Map<Long, List<Integer>> krillionScores,
+                                       Map<Long, List<Integer>> chainleScores) throws SQLException {
+        if (!rs.getBoolean("is_win") && (Game.WORDLE.code().equals(game) || Game.CONNECTIONS.code().equals(game))) return;
+        if (Game.WORDLE.code().equals(game)) {
+            int guesses = rs.getInt("guesses");
+            wordle.merge(playerId, guesses <= 2 ? 3 : guesses <= 4 ? 2 : 1, Integer::sum);
+        } else if (Game.CONNECTIONS.code().equals(game)) {
+            connections.merge(playerId, 1, Integer::sum);
+        } else if (Game.KRILLION.code().equals(game) && rs.getObject("score") != null) {
+            krillionScores.computeIfAbsent(playerId, ignored -> new ArrayList<>()).add(rs.getInt("score"));
+        } else if (Game.CHAINLE.code().equals(game) && rs.getObject("score") != null) {
+            chainleScores.computeIfAbsent(playerId, ignored -> new ArrayList<>()).add(rs.getInt("score"));
         }
     }
 
