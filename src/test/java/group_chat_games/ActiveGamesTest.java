@@ -24,4 +24,9 @@ class ActiveGamesTest {
         assertThrows(IllegalArgumentException.class, () -> Database.setGameActive(chatId, "chainle", false));
         assertTrue(Database.activeGames(chatId).get("chainle"));
     }
+
+    @Test
+    void unknownGameIsRejected() {
+        assertThrows(IllegalArgumentException.class, () -> Database.setGameActive(chatId, "unknown", false));
+    }
 }
