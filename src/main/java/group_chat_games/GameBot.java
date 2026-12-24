@@ -69,18 +69,7 @@ public class GameBot extends TelegramLongPollingBot {
             return;
         }
         if (awaitingName.remove(chatId + ":" + id) != null) {
-            if (text.startsWith("/")) { awaitingName.put(chatId + ":" + id, true); send(chatId, "Please enter a display name (or use /cancel)."); }
-            else {
-                try {
-                    if (Database.hasPlayer(chatId, id)) {
-                        Database.updatePlayerName(chatId, id, text);
-                        sendMenu(chatId, "Your leaderboard name is now " + text + ".", !msg.getChat().isUserChat());
-                    } else {
-                        Database.createPlayer(chatId, id, text, user.getUserName(), msg.getChat().getType());
-                        sendMenu(chatId, "Your leaderboard name is now " + text + ".", !msg.getChat().isUserChat());
-                    }
-                } catch (IllegalArgumentException e) { awaitingName.put(chatId + ":" + id, true); send(chatId, e.getMessage()); }
-            }
+            handleNameInput(chatId, id, text, user.getUserName(), msg.getChat().getType(), !msg.getChat().isUserChat());
             return;
         }
         if (isConfirm(text)) {
@@ -194,6 +183,26 @@ public class GameBot extends TelegramLongPollingBot {
             Database.createPlayer(chatId, userId, text.substring(6).trim(), telegramUsername, chatType);
             sendMenu(chatId, "Your leaderboard name is now " + Database.globalName(userId) + ".", groupChat);
         } catch (IllegalArgumentException e) {
+            send(chatId, e.getMessage());
+        }
+    }
+
+    private void handleNameInput(long chatId, long userId, String text, String telegramUsername, String chatType, boolean groupChat) {
+        String key = chatId + ":" + userId;
+        if (text.startsWith("/")) {
+            awaitingName.put(key, true);
+            send(chatId, "Please enter a display name (or use /cancel).");
+            return;
+        }
+        try {
+            if (Database.hasPlayer(chatId, userId)) {
+                Database.updatePlayerName(chatId, userId, text);
+            } else {
+                Database.createPlayer(chatId, userId, text, telegramUsername, chatType);
+            }
+            sendMenu(chatId, "Your leaderboard name is now " + text + ".", groupChat);
+        } catch (IllegalArgumentException e) {
+            awaitingName.put(key, true);
             send(chatId, e.getMessage());
         }
     }
