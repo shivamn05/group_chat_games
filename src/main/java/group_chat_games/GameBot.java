@@ -58,6 +58,8 @@ public class GameBot extends TelegramLongPollingBot {
         long id = user.getId();
         String text = normalizeCommand(msg.getText().trim());
         String conversationKey = conversationKey(chatId, id);
+        MessageContext context = new MessageContext(chatId, id, text, msg.getText(), conversationKey,
+                user.getUserName(), msg.getChat().getType(), !msg.getChat().isUserChat());
         Database.updatePlayerChatType(chatId, id, msg.getChat().getType());
         if (!msg.getChat().isUserChat()) Database.saveChatTitle(chatId, msg.getChat().getTitle());
         long now = System.currentTimeMillis();
@@ -66,11 +68,11 @@ public class GameBot extends TelegramLongPollingBot {
         BotCommand command = BotCommand.from(text);
 
         if (command == BotCommand.START) {
-            handleStart(chatId, id, text, user.getUserName(), msg.getChat().getType(), !msg.getChat().isUserChat());
+            handleStart(context);
             return;
         }
         if (awaitingName.remove(conversationKey(chatId, id)) != null) {
-            handleNameInput(chatId, id, text, user.getUserName(), msg.getChat().getType(), !msg.getChat().isUserChat());
+            handleNameInput(context);
             return;
         }
         if (isConfirm(text)) {
@@ -84,24 +86,24 @@ public class GameBot extends TelegramLongPollingBot {
             return;
         }
         if (command == BotCommand.SUBMIT || command == BotCommand.WORDLE || command == BotCommand.CONNECTIONS || command == BotCommand.KRILLION || command == BotCommand.CHAINLE || isGameMenuButton(text)) {
-            handleSubmissionCommand(chatId, conversationKey, command, text);
+            handleSubmissionCommand(context, command);
             return;
         }
         if ((command == BotCommand.HELP || text.contains("Help"))) {
             handleHelpCommand(chatId);
             return;
         }
-        if (handleRankingCommand(chatId, id, text, command, !msg.getChat().isUserChat())) return;
+        if (handleRankingCommand(context, command)) return;
 
         // In group chats, ignore ordinary replies and conversation messages.
         // Submissions and profile actions are private-chat only.
         if (!msg.getChat().isUserChat()) return;
 
         if (msg.getChat().isUserChat() && !text.startsWith("/")) {
-            handlePrivateSubmission(chatId, conversationKey, msg.getText());
+            handlePrivateSubmission(context);
             return;
         }
-        handleFallback(chatId, id, text, !msg.getChat().isUserChat());
+        handleFallback(context);
     }
 
     private void handleMembershipUpdate(Update update) {
@@ -119,7 +121,13 @@ public class GameBot extends TelegramLongPollingBot {
         }
     }
 
-    private void handleStart(long chatId, long userId, String text, String telegramUsername, String chatType, boolean groupChat) {
+    private void handleStart(MessageContext context) {
+        long chatId = context.chatId();
+        long userId = context.userId();
+        String text = context.text();
+        String telegramUsername = context.telegramUsername();
+        String chatType = context.chatType();
+        boolean groupChat = context.groupChat();
         if (Database.hasPlayer(chatId, userId)) {
             sendMenu(chatId, "Welcome back! Choose an option:", groupChat);
             return;
@@ -142,7 +150,13 @@ public class GameBot extends TelegramLongPollingBot {
         }
     }
 
-    private void handleNameInput(long chatId, long userId, String text, String telegramUsername, String chatType, boolean groupChat) {
+    private void handleNameInput(MessageContext context) {
+        long chatId = context.chatId();
+        long userId = context.userId();
+        String text = context.text();
+        String telegramUsername = context.telegramUsername();
+        String chatType = context.chatType();
+        boolean groupChat = context.groupChat();
         String key = conversationKey(chatId, userId);
         if (text.startsWith("/")) {
             awaitingName.put(key, true);
@@ -162,7 +176,10 @@ public class GameBot extends TelegramLongPollingBot {
         }
     }
 
-    private void handleSubmissionCommand(long chatId, String conversationKey, BotCommand command, String text) {
+    private void handleSubmissionCommand(MessageContext context, BotCommand command) {
+        long chatId = context.chatId();
+        String conversationKey = context.conversationKey();
+        String text = context.text();
         String requestedGame = gameFromMenuButton(text);
         if (requestedGame != null) {
             expectedSubmissionGames.put(conversationKey, requestedGame.toLowerCase());
@@ -180,7 +197,10 @@ public class GameBot extends TelegramLongPollingBot {
         send(chatId, BotMessages.submissionPrompt(requestedGame));
     }
 
-    private void handlePrivateSubmission(long chatId, String conversationKey, String rawText) {
+    private void handlePrivateSubmission(MessageContext context) {
+        long chatId = context.chatId();
+        String conversationKey = context.conversationKey();
+        String rawText = context.rawText();
         try {
             String expectedGame = expectedSubmissionGames.get(conversationKey);
             String detectedGame = SubmissionParser.detectGame(rawText);
@@ -217,7 +237,11 @@ public class GameBot extends TelegramLongPollingBot {
                 "<b>🦐 Krillion &amp; 🔗 Chainle</b>\nWeekly ranking:\n1st: 5 points\n2nd: 4 points\n3rd: 3 points\n4th: 2 points\n5th: 1 point\n6th or lower: 0 points");
     }
 
-    private void handleFallback(long chatId, long userId, String text, boolean groupChat) {
+    private void handleFallback(MessageContext context) {
+        long chatId = context.chatId();
+        long userId = context.userId();
+        String text = context.text();
+        boolean groupChat = context.groupChat();
         if (BotCommand.from(text) == BotCommand.CANCEL) {
             awaitingName.remove(conversationKey(chatId, userId));
             sendMenu(chatId, BotMessages.CANCELLED, groupChat);
@@ -229,7 +253,11 @@ public class GameBot extends TelegramLongPollingBot {
         }
     }
 
-    private boolean handleRankingCommand(long chatId, long userId, String text, BotCommand command, boolean groupChat) {
+    private boolean handleRankingCommand(MessageContext context, BotCommand command) {
+        long chatId = context.chatId();
+        long userId = context.userId();
+        String text = context.text();
+        boolean groupChat = context.groupChat();
         if (command == BotCommand.GAMES && groupChat) {
             showGamesMenu(chatId, userId);
             return true;

@@ -29,7 +29,7 @@ class RankingServiceExtractionTest {
 
     @Test
     void weeklyServiceReportsNoActiveMembers() {
-        Database.createPlayer(chatId, userId, "Weekly Test Player", null, "group");
+        Database.createPlayer(chatId, userId, "Weekly Test Player " + userId, null, "group");
         assertTrue(WeeklyRankingService.current(chatId).contains("No active members this week"));
     }
 }
