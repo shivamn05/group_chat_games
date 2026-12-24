@@ -99,19 +99,7 @@ public class GameBot extends TelegramLongPollingBot {
                     "<b>🦐 Krillion &amp; 🔗 Chainle</b>\nWeekly ranking:\n1st: 5 points\n2nd: 4 points\n3rd: 3 points\n4th: 2 points\n5th: 1 point\n6th or lower: 0 points");
             return;
         }
-        if (command == BotCommand.GAMES && !msg.getChat().isUserChat()) { showGamesMenu(chatId, id); return; }
-        if (command == BotCommand.SET_NAME || text.contains("Change Username")) {
-            awaitingName.put(chatId + ":" + id, true);
-            send(chatId, "Enter your new leaderboard username.");
-            return;
-        }
-        if (command == BotCommand.ME || text.contains("My Results")) {
-            sendHtml(chatId, RankingService.personalForPlayer(id));
-            return;
-        }
-        if (command == BotCommand.TODAY || command == BotCommand.DAILY || text.contains("Today's Leaderboards")) { send(chatId, RankingService.today(chatId)); return; }
-        if (command == BotCommand.WEEKLY || text.contains("Weekly Rankings")) { send(chatId, RankingService.weekly(chatId)); return; }
-        if (command == BotCommand.STATISTICS && !msg.getChat().isUserChat()) { sendHtml(chatId, RankingService.statistics(chatId)); return; }
+        if (handleRankingCommand(chatId, id, text, command, !msg.getChat().isUserChat())) return;
 
         // In group chats, ignore ordinary replies and conversation messages.
         // Submissions and profile actions are private-chat only.
@@ -216,6 +204,35 @@ public class GameBot extends TelegramLongPollingBot {
         send(chatId, requestedGame == null
                 ? "Paste your copied Wordle, Connections, Krillion, or Chainle result here."
                 : "Paste your copied " + requestedGame + " result here.");
+    }
+
+    private boolean handleRankingCommand(long chatId, long userId, String text, BotCommand command, boolean groupChat) {
+        if (command == BotCommand.GAMES && groupChat) {
+            showGamesMenu(chatId, userId);
+            return true;
+        }
+        if (command == BotCommand.SET_NAME || text.contains("Change Username")) {
+            awaitingName.put(chatId + ":" + userId, true);
+            send(chatId, "Enter your new leaderboard username.");
+            return true;
+        }
+        if (command == BotCommand.ME || text.contains("My Results")) {
+            sendHtml(chatId, RankingService.personalForPlayer(userId));
+            return true;
+        }
+        if (command == BotCommand.TODAY || command == BotCommand.DAILY || text.contains("Today's Leaderboards")) {
+            send(chatId, RankingService.today(chatId));
+            return true;
+        }
+        if (command == BotCommand.WEEKLY || text.contains("Weekly Rankings")) {
+            send(chatId, RankingService.weekly(chatId));
+            return true;
+        }
+        if (command == BotCommand.STATISTICS && groupChat) {
+            sendHtml(chatId, RankingService.statistics(chatId));
+            return true;
+        }
+        return false;
     }
 
     private void send(long chatId, String text) {
