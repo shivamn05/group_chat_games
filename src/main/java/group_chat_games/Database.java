@@ -66,7 +66,7 @@ public final class Database {
             s.executeUpdate("CREATE TABLE IF NOT EXISTS weekly_announcements (week_start TEXT PRIMARY KEY, announced_at TEXT NOT NULL)");
             s.executeUpdate("CREATE TABLE IF NOT EXISTS active_games (game TEXT PRIMARY KEY, is_active INTEGER NOT NULL DEFAULT 1)");
             try (PreparedStatement p = c.prepareStatement("INSERT OR IGNORE INTO active_games(game,is_active) VALUES(?,1)")) {
-                for (String game : new String[]{"wordle", "connections", "krillion", "chainle"}) { p.setString(1, game); p.addBatch(); }
+                for (String game : Game.codes()) { p.setString(1, game); p.addBatch(); }
                 p.executeBatch();
             }
             addColumnIfMissing(s, "players", "chat_type", "TEXT NOT NULL DEFAULT 'group'");
@@ -180,16 +180,31 @@ public final class Database {
 
     public static java.util.Map<String, Boolean> activeGames(long chatId) {
         java.util.Map<String, Boolean> games = new java.util.LinkedHashMap<>();
-        try (Connection c=connect(chatId); PreparedStatement p=c.prepareStatement("SELECT game,is_active FROM active_games ORDER BY CASE game WHEN 'wordle' THEN 1 WHEN 'connections' THEN 2 WHEN 'krillion' THEN 3 ELSE 4 END"); ResultSet r=p.executeQuery()) { while(r.next()) games.put(r.getString(1), r.getBoolean(2)); return games; }
-        catch(SQLException e){throw new IllegalStateException(e);}
+        String sql = "SELECT game,is_active FROM active_games ORDER BY CASE game "
+                + "WHEN 'wordle' THEN 1 WHEN 'connections' THEN 2 "
+                + "WHEN 'krillion' THEN 3 ELSE 4 END";
+        try (Connection connection = connect(chatId);
+             PreparedStatement statement = connection.prepareStatement(sql);
+             ResultSet results = statement.executeQuery()) {
+            while (results.next()) games.put(results.getString(1), results.getBoolean(2));
+            return games;
+        } catch (SQLException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     public static void setGameActive(long chatId, String game, boolean active) {
         if (!active && activeGames(chatId).entrySet().stream().filter(java.util.Map.Entry::getValue).count() <= 1) {
             throw new IllegalArgumentException("At least one game must remain active in this group.");
         }
-        try (Connection c=connect(chatId); PreparedStatement p=c.prepareStatement("UPDATE active_games SET is_active=? WHERE game=?")){p.setBoolean(1,active);p.setString(2,game);p.executeUpdate();}
-        catch(SQLException e){throw new IllegalStateException(e);}
+        try (Connection connection = connect(chatId);
+             PreparedStatement statement = connection.prepareStatement("UPDATE active_games SET is_active=? WHERE game=?")) {
+            statement.setBoolean(1, active);
+            statement.setString(2, game);
+            statement.executeUpdate();
+        } catch (SQLException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     public static boolean hasGlobalProfile(long telegramId) {
@@ -267,7 +282,10 @@ public final class Database {
         } catch (SQLException e) { if (e.getMessage().contains("UNIQUE")) throw new IllegalArgumentException("You already submitted this game today."); throw new IllegalStateException(e); }
     }
 
-    private static void setNullableInt(PreparedStatement p, int index, Integer value) throws SQLException { if (value == null) p.setNull(index, Types.INTEGER); else p.setInt(index, value); }
+    private static void setNullableInt(PreparedStatement statement, int index, Integer value) throws SQLException {
+        if (value == null) statement.setNull(index, Types.INTEGER);
+        else statement.setInt(index, value);
+    }
 
     /** Copies existing results into a group joined after the user submitted them elsewhere. */
     private static void backfillSubmissions(long targetChatId, long telegramId) {
