@@ -262,7 +262,7 @@ public class GameBot extends TelegramLongPollingBot {
             showGamesMenu(chatId, userId);
             return true;
         }
-        if (command == BotCommand.SET_NAME || text.contains("Change Username")) {
+        if (command == BotCommand.SET_NAME || command == BotCommand.CHANGE_ID || text.contains("Change Username")) {
             awaitingName.put(conversationKey(chatId, userId), true);
             send(chatId, BotMessages.ENTER_USERNAME);
             return true;
@@ -306,7 +306,7 @@ public class GameBot extends TelegramLongPollingBot {
         if (groupChat) {
             keyboard.setKeyboard(new java.util.ArrayList<>(java.util.List.of(row("/daily", "/weekly", "/statistics"))));
             keyboard.getKeyboard().add(row("/games"));
-            keyboard.getKeyboard().add(row("🆔 Change Username"));
+            keyboard.getKeyboard().add(row("/changeID"));
         } else {
             keyboard.setKeyboard(java.util.List.of(
                     row("\uD83D\uDFE9 Wordle", "\uD83D\uDFEA Connections"),

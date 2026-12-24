@@ -11,6 +11,7 @@ public enum BotCommand {
     HELP("/help"),
     GAMES("/games"),
     SET_NAME("/setname"),
+    CHANGE_ID("/changeid"),
     ME("/me"),
     TODAY("/today"),
     DAILY("/daily"),
