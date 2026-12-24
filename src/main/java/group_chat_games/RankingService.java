@@ -95,6 +95,10 @@ public final class RankingService {
     public static String weekly(long chatId) { return WeeklyRankingService.current(chatId); }
 
     public static String weeklyAnnouncement(long chatId, LocalDate weekStart) {
+        return WeeklyAnnouncementService.announce(chatId, weekStart);
+    }
+
+    private static String weeklyAnnouncementLegacy(long chatId, LocalDate weekStart) {
         calculateWeekly(chatId, weekStart);
         StringBuilder out = new StringBuilder("🏆 Weekly Leaderboard\n\n")
                 .append("Group: ").append(Database.chatTitle(chatId)).append("\n")
