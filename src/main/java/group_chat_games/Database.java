@@ -194,6 +194,12 @@ public final class Database {
     }
 
     public static void setGameActive(long chatId, String game, boolean active) {
+        if (!Game.isKnown(game)) {
+            throw new IllegalArgumentException("Unknown game: " + game);
+        }
+        if (!activeGames(chatId).containsKey(game)) {
+            throw new IllegalArgumentException("Game not found: " + game);
+        }
         if (!active && activeGames(chatId).entrySet().stream().filter(java.util.Map.Entry::getValue).count() <= 1) {
             throw new IllegalArgumentException("At least one game must remain active in this group.");
         }
