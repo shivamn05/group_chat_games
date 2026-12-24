@@ -46,6 +46,10 @@ public class GameBot extends TelegramLongPollingBot {
     public void onUpdateReceived(Update update) {
         if (update.hasCallbackQuery()) { handleGamesCallback(update); return; }
         if (update.hasMyChatMember()) { handleMembershipUpdate(update); return; }
+        handleMessageUpdate(update);
+    }
+
+    private void handleMessageUpdate(Update update) {
         if (!update.hasMessage() || !update.getMessage().hasText()) return;
         var msg = update.getMessage();
         var user = msg.getFrom();
