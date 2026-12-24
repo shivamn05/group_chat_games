@@ -126,7 +126,9 @@ public final class RankingService {
         return out.toString();
     }
 
-    public static String personalForPlayer(long telegramId) {
+    public static String personalForPlayer(long telegramId) { return PersonalResultsService.resultsFor(telegramId); }
+
+    private static String personalForPlayerLegacy(long telegramId) {
         var groups = Database.groupChatsForPlayer(telegramId);
         if (groups.isEmpty()) return "You are not registered in any group yet. Send /start in a group first.";
         StringBuilder out = new StringBuilder("📅 <b>Today's Results</b> 📅\n\n");
