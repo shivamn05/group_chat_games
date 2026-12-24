@@ -65,7 +65,7 @@ public class GameBot extends TelegramLongPollingBot {
         var user = msg.getFrom();
         long chatId = msg.getChatId();
         long id = user.getId();
-        String text = msg.getText().trim();
+        String text = normalizeCommand(msg.getText().trim());
         String conversationKey = chatId + ":" + id;
         Database.updatePlayerChatType(chatId, id, msg.getChat().getType());
         if (!msg.getChat().isUserChat()) Database.saveChatTitle(chatId, msg.getChat().getTitle());
@@ -297,6 +297,11 @@ public class GameBot extends TelegramLongPollingBot {
 
     private boolean isConfirm(String text) { return "✅ Confirm".equals(text); }
     private boolean isCancel(String text) { return "❌ Cancel".equals(text) || "/cancel".equalsIgnoreCase(text); }
+
+    /** Telegram may address a group command as /command@BotUsername. */
+    private String normalizeCommand(String text) {
+        return text.replaceFirst("^(/[^\\s@]+)@[^\\s]+(?=\\s|$)", "$1");
+    }
 
     private String displayGame(String game) {
         return switch (game) {
