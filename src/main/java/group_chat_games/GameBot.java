@@ -86,17 +86,8 @@ public class GameBot extends TelegramLongPollingBot {
             handleSubmissionCommand(chatId, conversationKey, command, text);
             return;
         }
-        if (text.equalsIgnoreCase("/help") || text.contains("Help")) {
-            sendHtml(chatId, "⚙️ <b><u>Menu options</u></b> ⚙️\n\n" +
-                    "<b>Game submission:</b>\npaste a copied game result 👾\n\n" +
-                    "<b>Today's Leaderboards:</b>\nwho's winning today 🏆\n\n" +
-                    "<b>Weekly Rankings:</b>\nwho gets a free dinner on sunday 😋\n\n" +
-                    "<b>My results:</b>\nhow did you fare today 🤨\n\n" +
-                    "<b>Change Username:</b>\nupdate your display name 🪪\n\n" +
-                    "💯 <b><u>Scoring system</u></b> 💯\n\n" +
-                    "<b>🟩 Wordle</b>\n1–2 guesses: 3 points\n3–4 guesses: 2 points\n5–6 guesses: 1 point\nDid not solve: 0 points\n\n" +
-                    "<b>🟪 Connections</b>\nWeekly points are based on completed puzzles:\n5+ wins: 5 points\n4 wins: 4 points\n3 wins: 3 points\n2 wins: 2 points\n1 win: 1 point\n0 wins: 0 points\n\n" +
-                    "<b>🦐 Krillion &amp; 🔗 Chainle</b>\nWeekly ranking:\n1st: 5 points\n2nd: 4 points\n3rd: 3 points\n4th: 2 points\n5th: 1 point\n6th or lower: 0 points");
+        if ((command == BotCommand.HELP || text.contains("Help"))) {
+            handleHelpCommand(chatId);
             return;
         }
         if (handleRankingCommand(chatId, id, text, command, !msg.getChat().isUserChat())) return;
@@ -106,21 +97,7 @@ public class GameBot extends TelegramLongPollingBot {
         if (!msg.getChat().isUserChat()) return;
 
         if (msg.getChat().isUserChat() && !text.startsWith("/")) {
-            try {
-                String expectedGame = expectedSubmissionGames.get(conversationKey);
-                String detectedGame = SubmissionParser.detectGame(msg.getText());
-                if (expectedGame != null && detectedGame != null && !expectedGame.equals(detectedGame)) {
-                    send(chatId, "Wrong game. Please paste a " + displayGame(expectedGame) + " result, or choose the correct game button.");
-                    return;
-                }
-                GameSubmission submission = SubmissionParser.parse(msg.getText());
-                if (expectedGame != null && !expectedGame.equals(submission.game())) {
-                    send(chatId, "Wrong game. Please paste a " + displayGame(expectedGame) + " result, or choose the correct game button.");
-                    return;
-                }
-                pendingSubmissions.put(conversationKey, submission);
-                sendConfirmation(chatId, submission);
-            } catch (IllegalArgumentException e) { send(chatId, e.getMessage()); }
+            handlePrivateSubmission(chatId, conversationKey, msg.getText());
             return;
         }
         if (text.equalsIgnoreCase("/cancel")) { awaitingName.remove(chatId + ":" + id); sendMenu(chatId, "Cancelled.", !msg.getChat().isUserChat()); }
@@ -204,6 +181,43 @@ public class GameBot extends TelegramLongPollingBot {
         send(chatId, requestedGame == null
                 ? "Paste your copied Wordle, Connections, Krillion, or Chainle result here."
                 : "Paste your copied " + requestedGame + " result here.");
+    }
+
+    private void handlePrivateSubmission(long chatId, String conversationKey, String rawText) {
+        try {
+            String expectedGame = expectedSubmissionGames.get(conversationKey);
+            String detectedGame = SubmissionParser.detectGame(rawText);
+            if (expectedGame != null && detectedGame != null && !expectedGame.equals(detectedGame)) {
+                sendWrongGameMessage(chatId, expectedGame);
+                return;
+            }
+            GameSubmission submission = SubmissionParser.parse(rawText);
+            if (expectedGame != null && !expectedGame.equals(submission.game())) {
+                sendWrongGameMessage(chatId, expectedGame);
+                return;
+            }
+            pendingSubmissions.put(conversationKey, submission);
+            sendConfirmation(chatId, submission);
+        } catch (IllegalArgumentException e) {
+            send(chatId, e.getMessage());
+        }
+    }
+
+    private void sendWrongGameMessage(long chatId, String expectedGame) {
+        send(chatId, "Wrong game. Please paste a " + displayGame(expectedGame) + " result, or choose the correct game button.");
+    }
+
+    private void handleHelpCommand(long chatId) {
+        sendHtml(chatId, "⚙️ <b><u>Menu options</u></b> ⚙️\n\n" +
+                "<b>Game submission:</b>\npaste a copied game result 👾\n\n" +
+                "<b>Today's Leaderboards:</b>\nwho's winning today 🏆\n\n" +
+                "<b>Weekly Rankings:</b>\nwho gets a free dinner on sunday 😋\n\n" +
+                "<b>My results:</b>\nhow did you fare today 🤨\n\n" +
+                "<b>Change Username:</b>\nupdate your display name 🪪\n\n" +
+                "💯 <b><u>Scoring system</u></b> 💯\n\n" +
+                "<b>🟩 Wordle</b>\n1–2 guesses: 3 points\n3–4 guesses: 2 points\n5–6 guesses: 1 point\nDid not solve: 0 points\n\n" +
+                "<b>🟪 Connections</b>\nWeekly points are based on completed puzzles:\n5+ wins: 5 points\n4 wins: 4 points\n3 wins: 3 points\n2 wins: 2 points\n1 win: 1 point\n0 wins: 0 points\n\n" +
+                "<b>🦐 Krillion &amp; 🔗 Chainle</b>\nWeekly ranking:\n1st: 5 points\n2nd: 4 points\n3rd: 3 points\n4th: 2 points\n5th: 1 point\n6th or lower: 0 points");
     }
 
     private boolean handleRankingCommand(long chatId, long userId, String text, BotCommand command, boolean groupChat) {
