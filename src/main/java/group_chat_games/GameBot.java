@@ -65,21 +65,7 @@ public class GameBot extends TelegramLongPollingBot {
         BotCommand command = BotCommand.from(text);
 
         if (command == BotCommand.START) {
-            if (!Database.hasPlayer(chatId, id)) {
-                if (Database.hasGlobalProfile(id)) {
-                    Database.createPlayer(chatId, id, Database.globalName(id), user.getUserName(), msg.getChat().getType());
-                    sendMenu(chatId, "Welcome back! Your global leaderboard name is " + Database.globalName(id) + ".", !msg.getChat().isUserChat());
-                } else if (text.length() > 6) {
-                    String name = text.substring(6).trim();
-                    try {
-                        Database.createPlayer(chatId, id, name, user.getUserName(), msg.getChat().getType());
-                        sendMenu(chatId, "Your leaderboard name is now " + Database.globalName(id) + ".", !msg.getChat().isUserChat());
-                    } catch (IllegalArgumentException e) { send(chatId, e.getMessage()); }
-                } else {
-                    awaitingName.put(chatId + ":" + id, true);
-                    send(chatId, "Welcome! Please choose your leaderboard username.");
-                }
-            } else sendMenu(chatId, "Welcome back! Choose an option:", !msg.getChat().isUserChat());
+            handleStart(chatId, id, text, user.getUserName(), msg.getChat().getType(), !msg.getChat().isUserChat());
             return;
         }
         if (awaitingName.remove(chatId + ":" + id) != null) {
@@ -186,6 +172,29 @@ public class GameBot extends TelegramLongPollingBot {
             if ("left".equals(oldStatus) || "kicked".equals(oldStatus) || "restricted".equals(oldStatus)) {
                 sendMenu(chatId, welcomeMessage(), true);
             }
+        }
+    }
+
+    private void handleStart(long chatId, long userId, String text, String telegramUsername, String chatType, boolean groupChat) {
+        if (Database.hasPlayer(chatId, userId)) {
+            sendMenu(chatId, "Welcome back! Choose an option:", groupChat);
+            return;
+        }
+        if (Database.hasGlobalProfile(userId)) {
+            Database.createPlayer(chatId, userId, Database.globalName(userId), telegramUsername, chatType);
+            sendMenu(chatId, "Welcome back! Your global leaderboard name is " + Database.globalName(userId) + ".", groupChat);
+            return;
+        }
+        if (text.length() <= 6) {
+            awaitingName.put(chatId + ":" + userId, true);
+            send(chatId, "Welcome! Please choose your leaderboard username.");
+            return;
+        }
+        try {
+            Database.createPlayer(chatId, userId, text.substring(6).trim(), telegramUsername, chatType);
+            sendMenu(chatId, "Your leaderboard name is now " + Database.globalName(userId) + ".", groupChat);
+        } catch (IllegalArgumentException e) {
+            send(chatId, e.getMessage());
         }
     }
 
