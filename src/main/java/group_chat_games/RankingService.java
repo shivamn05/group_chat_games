@@ -294,7 +294,35 @@ public final class RankingService {
         }
     }
 
-    private static void assignRankPoints(Map<Long,List<Integer>> scores, Map<Long,EnumMap<Game,Integer>> points, Game target) { List<Map.Entry<Long,Integer>> list=new ArrayList<>(); for(var e:scores.entrySet()) if(!e.getValue().isEmpty()) list.add(Map.entry(e.getKey(),e.getValue().stream().mapToInt(Integer::intValue).sum())); list.sort((a,b)->Integer.compare(b.getValue(),a.getValue())); int previousScore=Integer.MIN_VALUE; int rank=0; for(int i=0;i<list.size();i++){int score=list.get(i).getValue(); if(score!=previousScore) rank=i+1; points.get(list.get(i).getKey()).put(target,rank<=5?6-rank:0); previousScore=score;} }
-    private static List<Long> allPlayerIds(Connection c) throws SQLException { List<Long> ids=new ArrayList<>(); try(Statement s=c.createStatement(); ResultSet r=s.executeQuery("SELECT id FROM players WHERE is_active=1")){while(r.next())ids.add(r.getLong(1));} return ids; }
+    private static void assignRankPoints(Map<Long, List<Integer>> scores,
+                                         Map<Long, EnumMap<Game, Integer>> points,
+                                         Game target) {
+        List<Map.Entry<Long, Integer>> totals = new ArrayList<>();
+        for (var entry : scores.entrySet()) {
+            if (!entry.getValue().isEmpty()) {
+                int total = entry.getValue().stream().mapToInt(Integer::intValue).sum();
+                totals.add(Map.entry(entry.getKey(), total));
+            }
+        }
+        totals.sort((left, right) -> Integer.compare(right.getValue(), left.getValue()));
+
+        int previousScore = Integer.MIN_VALUE;
+        int rank = 0;
+        for (int index = 0; index < totals.size(); index++) {
+            int score = totals.get(index).getValue();
+            if (score != previousScore) rank = index + 1;
+            points.get(totals.get(index).getKey()).put(target, rank <= 5 ? 6 - rank : 0);
+            previousScore = score;
+        }
+    }
+
+    private static List<Long> allPlayerIds(Connection c) throws SQLException {
+        List<Long> ids = new ArrayList<>();
+        try (Statement statement = c.createStatement();
+             ResultSet results = statement.executeQuery("SELECT id FROM players WHERE is_active=1")) {
+            while (results.next()) ids.add(results.getLong(1));
+        }
+        return ids;
+    }
     private static String title(String game) { return Game.fromCode(game).title(); }
 }
