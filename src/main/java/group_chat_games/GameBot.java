@@ -79,7 +79,7 @@ public class GameBot extends TelegramLongPollingBot {
         if (isCancel(text)) {
             pendingSubmissions.remove(conversationKey);
             expectedSubmissionGames.remove(conversationKey);
-            sendMenu(chatId, "Submission cancelled.", !msg.getChat().isUserChat());
+            sendMenu(chatId, BotMessages.SUBMISSION_CANCELLED, !msg.getChat().isUserChat());
             return;
         }
         if (command == BotCommand.SUBMIT || command == BotCommand.WORDLE || command == BotCommand.CONNECTIONS || command == BotCommand.KRILLION || command == BotCommand.CHAINLE || isGameMenuButton(text)) {
@@ -130,7 +130,7 @@ public class GameBot extends TelegramLongPollingBot {
         }
         if (text.length() <= 6) {
             awaitingName.put(conversationKey(chatId, userId), true);
-            send(chatId, "Welcome! Please choose your leaderboard username.");
+            send(chatId, BotMessages.CHOOSE_USERNAME);
             return;
         }
         try {
@@ -145,7 +145,7 @@ public class GameBot extends TelegramLongPollingBot {
         String key = conversationKey(chatId, userId);
         if (text.startsWith("/")) {
             awaitingName.put(key, true);
-            send(chatId, "Please enter a display name (or use /cancel).");
+            send(chatId, BotMessages.ENTER_DISPLAY_NAME);
             return;
         }
         try {
@@ -221,12 +221,12 @@ public class GameBot extends TelegramLongPollingBot {
     private void handleFallback(long chatId, long userId, String text, boolean groupChat) {
         if (BotCommand.from(text) == BotCommand.CANCEL) {
             awaitingName.remove(conversationKey(chatId, userId));
-            sendMenu(chatId, "Cancelled.", groupChat);
+            sendMenu(chatId, BotMessages.CANCELLED, groupChat);
         } else if (Database.hasPlayer(chatId, userId)) {
-            sendMenu(chatId, "Please choose an option from the menu.", groupChat);
+            sendMenu(chatId, BotMessages.CHOOSE_MENU_OPTION, groupChat);
         } else {
             awaitingName.put(conversationKey(chatId, userId), true);
-            send(chatId, "Please choose your leaderboard username first.");
+            send(chatId, BotMessages.CHOOSE_USERNAME_FIRST);
         }
     }
 
@@ -237,7 +237,7 @@ public class GameBot extends TelegramLongPollingBot {
         }
         if (command == BotCommand.SET_NAME || text.contains("Change Username")) {
             awaitingName.put(conversationKey(chatId, userId), true);
-            send(chatId, "Enter your new leaderboard username.");
+            send(chatId, BotMessages.ENTER_USERNAME);
             return true;
         }
         if (command == BotCommand.ME || text.contains("My Results")) {
