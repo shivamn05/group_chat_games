@@ -186,9 +186,8 @@ public final class RankingService {
     }
 
     private static String resultText(String game, ResultSet r) throws SQLException {
-        if (Game.WORDLE.code().equals(game)) return r.getBoolean("is_win") ? r.getInt("guesses") + " guesses" : "Did not solve";
-        if (Game.CONNECTIONS.code().equals(game)) return r.getInt("categories_solved") + " categories, " + r.getInt("mistakes") + " mistake" + (r.getInt("mistakes") == 1 ? "" : "s");
-        return r.getInt("score") + " points";
+        return Game.fromCode(game).resultText(r.getBoolean("is_win"), r.getInt("guesses"),
+                r.getInt("categories_solved"), r.getInt("mistakes"), r.getInt("score"));
     }
 
     private static String escapeHtml(String value) {

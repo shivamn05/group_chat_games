@@ -51,15 +51,8 @@ public final class DailyRankingService {
     }
 
     private static String resultText(String game, ResultSet results) throws SQLException {
-        if (Game.WORDLE.code().equals(game)) {
-            return results.getBoolean("is_win") ? results.getInt("guesses") + " guesses" : "Did not solve";
-        }
-        if (Game.CONNECTIONS.code().equals(game)) {
-            int mistakes = results.getInt("mistakes");
-            return results.getInt("categories_solved") + " categories, " + mistakes
-                    + " mistake" + (mistakes == 1 ? "" : "s");
-        }
-        return results.getInt("score") + " points";
+        return Game.fromCode(game).resultText(results.getBoolean("is_win"), results.getInt("guesses"),
+                results.getInt("categories_solved"), results.getInt("mistakes"), results.getInt("score"));
     }
 
     private static String title(String game) {

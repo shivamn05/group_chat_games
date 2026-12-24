@@ -382,13 +382,7 @@ public class GameBot extends TelegramLongPollingBot {
     }
 
     private String displayGame(String game) {
-        return switch (game) {
-            case "wordle" -> "Wordle";
-            case "connections" -> "Connections";
-            case "krillion" -> "Krillion";
-            case "chainle" -> "Chainle";
-            default -> "the selected game";
-        };
+        return Game.isKnown(game) ? Game.fromCode(game).displayName() : "the selected game";
     }
 
     private void sendConfirmation(long chatId, GameSubmission submission) {
