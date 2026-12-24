@@ -72,10 +72,51 @@ public final class RankingService {
         return out.toString();
     }
 
-    private static int scalar(long chatId,String sql,String... args){try(Connection c=Database.connect(chatId);PreparedStatement p=c.prepareStatement(sql)){for(int i=0;i<args.length;i++)p.setString(i+1,args[i]);try(ResultSet r=p.executeQuery()){return r.next()?r.getInt(1):0;}}catch(SQLException e){throw new IllegalStateException(e);}}
-    private static String scalarText(long chatId,String sql,String... args){try(Connection c=Database.connect(chatId);PreparedStatement p=c.prepareStatement(sql)){for(int i=0;i<args.length;i++)p.setString(i+1,args[i]);try(ResultSet r=p.executeQuery()){return r.next()?r.getString(1):null;}}catch(SQLException e){throw new IllegalStateException(e);}}
-    private static String decimal(long chatId,String sql,String... args){try(Connection c=Database.connect(chatId);PreparedStatement p=c.prepareStatement(sql)){for(int i=0;i<args.length;i++)p.setString(i+1,args[i]);try(ResultSet r=p.executeQuery()){if(!r.next()||r.getObject(1)==null)return "0";return String.format(Locale.ROOT,"%.1f",r.getDouble(1));}}catch(SQLException e){throw new IllegalStateException(e);}}
-    private static String valueOrText(long chatId,String sql,String a,String b,String fallback){String v=scalarText(chatId,sql,a,b);return v==null?fallback:v;}
+    private static int scalar(long chatId, String sql, String... args) {
+        try (Connection connection = Database.connect(chatId);
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            bind(statement, args);
+            try (ResultSet results = statement.executeQuery()) {
+                return results.next() ? results.getInt(1) : 0;
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static String scalarText(long chatId, String sql, String... args) {
+        try (Connection connection = Database.connect(chatId);
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            bind(statement, args);
+            try (ResultSet results = statement.executeQuery()) {
+                return results.next() ? results.getString(1) : null;
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static String decimal(long chatId, String sql, String... args) {
+        try (Connection connection = Database.connect(chatId);
+             PreparedStatement statement = connection.prepareStatement(sql)) {
+            bind(statement, args);
+            try (ResultSet results = statement.executeQuery()) {
+                if (!results.next() || results.getObject(1) == null) return "0";
+                return String.format(Locale.ROOT, "%.1f", results.getDouble(1));
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    private static String valueOrText(long chatId, String sql, String first, String second, String fallback) {
+        String value = scalarText(chatId, sql, first, second);
+        return value == null ? fallback : value;
+    }
+
+    private static void bind(PreparedStatement statement, String... args) throws SQLException {
+        for (int index = 0; index < args.length; index++) statement.setString(index + 1, args[index]);
+    }
 
     public static String weekly(long chatId) {
         LocalDate week = BusinessTime.currentWeekStart();
