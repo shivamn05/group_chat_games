@@ -11,4 +11,14 @@ public final class BotMessages {
     public static final String SUBMISSION_CANCELLED = "Submission cancelled.";
     public static final String CHOOSE_MENU_OPTION = "Please choose an option from the menu.";
     public static final String CHOOSE_USERNAME_FIRST = "Please choose your leaderboard username first.";
+
+    public static String submissionPrompt(String game) {
+        return game == null
+                ? "Paste your copied Wordle, Connections, Krillion, or Chainle result here."
+                : "Paste your copied " + game + " result here.";
+    }
+
+    public static String wrongGame(String game) {
+        return "Wrong game. Please paste a " + game + " result, or choose the correct game button.";
+    }
 }

@@ -176,9 +176,7 @@ public class GameBot extends TelegramLongPollingBot {
         } else {
             expectedSubmissionGames.remove(conversationKey);
         }
-        send(chatId, requestedGame == null
-                ? "Paste your copied Wordle, Connections, Krillion, or Chainle result here."
-                : "Paste your copied " + requestedGame + " result here.");
+        send(chatId, BotMessages.submissionPrompt(requestedGame));
     }
 
     private void handlePrivateSubmission(long chatId, String conversationKey, String rawText) {
@@ -202,7 +200,7 @@ public class GameBot extends TelegramLongPollingBot {
     }
 
     private void sendWrongGameMessage(long chatId, String expectedGame) {
-        send(chatId, "Wrong game. Please paste a " + displayGame(expectedGame) + " result, or choose the correct game button.");
+        send(chatId, BotMessages.wrongGame(displayGame(expectedGame)));
     }
 
     private void handleHelpCommand(long chatId) {
