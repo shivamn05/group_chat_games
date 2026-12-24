@@ -85,7 +85,7 @@ public final class RankingService {
             p.setString(1, week.toString());
             try (ResultSet rs = p.executeQuery()) {
                 int count = 0; while (rs.next()) { if (count++ < 5) out.append(rs.getInt("rank")).append(". ").append(rs.getString("username")).append(" — ").append(rs.getInt("total_points")).append(" points\n"); }
-                if (count == 0) out.append("No submissions yet.\n");
+                if (count == 0) out.append("No active members this week\n");
             }
         } catch (SQLException e) { throw new IllegalStateException(e); }
         return out.toString();
@@ -109,7 +109,7 @@ public final class RankingService {
                         if (rank == 1) winners.add(rs.getString("username"));
                     }
                 }
-                if (shown == 0) out.append("No submissions yet.\n");
+                if (shown == 0) out.append("No active members this week\n");
             }
         } catch (SQLException e) { throw new IllegalStateException(e); }
         if (!winners.isEmpty()) {
@@ -240,7 +240,7 @@ public final class RankingService {
                     for (var e:points.entrySet()) for (var g:e.getValue().entrySet()) { ins.setLong(1,e.getKey()); ins.setString(2,g.getKey().code); ins.setString(3,week.toString()); ins.setInt(4,g.getValue()); ins.setString(5,BusinessTime.nowUtc().toString()); ins.addBatch(); } ins.executeBatch();
                 }
                 try (PreparedStatement del=c.prepareStatement("DELETE FROM weekly_rankings WHERE week_start=?")) { del.setString(1,week.toString()); del.executeUpdate(); }
-                List<Map.Entry<Long,Integer>> totals=new ArrayList<>(); for(var e:points.entrySet()) totals.add(Map.entry(e.getKey(),e.getValue().values().stream().mapToInt(Integer::intValue).sum())); totals.sort((a,b)->Integer.compare(b.getValue(),a.getValue()));
+                List<Map.Entry<Long,Integer>> totals=new ArrayList<>(); for(var e:points.entrySet()) { int total=e.getValue().values().stream().mapToInt(Integer::intValue).sum(); if(total>0) totals.add(Map.entry(e.getKey(),total)); } totals.sort((a,b)->Integer.compare(b.getValue(),a.getValue()));
                 try (PreparedStatement ins=c.prepareStatement("INSERT INTO weekly_rankings(player_id,week_start,total_points,rank) VALUES(?,?,?,?)")) { int rank=0, previous=-1; for(int i=0;i<totals.size();i++){int total=totals.get(i).getValue(); if(total!=previous) rank=i+1; previous=total; ins.setLong(1,totals.get(i).getKey()); ins.setString(2,week.toString()); ins.setInt(3,total); ins.setInt(4,rank); ins.addBatch();} ins.executeBatch(); }
                 c.commit();
             } catch (Exception e) { c.rollback(); throw e; } finally { c.setAutoCommit(true); }
