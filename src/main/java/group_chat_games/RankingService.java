@@ -10,36 +10,7 @@ import java.util.Locale;
 public final class RankingService {
     private RankingService() {}
 
-    public static String today(long chatId) {
-        LocalDate date = BusinessTime.today();
-        var activeGames = Database.activeGames(chatId);
-        StringBuilder out = new StringBuilder("📊 Today's Leaderboards\n");
-        for (String game : Game.codes()) {
-            if (!Boolean.TRUE.equals(activeGames.get(game))) continue;
-            out.append("\n").append(title(game)).append("\n");
-            try (Connection c = Database.connect(chatId)) {
-                String order = switch (game) {
-                    case "wordle" -> "CASE WHEN is_win = 1 THEN 0 ELSE 1 END, guesses IS NULL, guesses ASC, submitted_at ASC";
-                    case "connections" -> "categories_solved DESC, mistakes ASC, submitted_at ASC";
-                    default -> "score DESC, submitted_at ASC";
-                };
-                String sql = "SELECT p.username, d.score, d.guesses, d.categories_solved, d.mistakes, d.is_win, d.submitted_at " +
-                        "FROM daily_submissions d JOIN players p ON p.id=d.player_id WHERE d.game=? AND d.puzzle_date=? AND d.status='valid' ORDER BY " + order;
-                try (PreparedStatement p = c.prepareStatement(sql)) {
-                    p.setString(1, game); p.setString(2, date.toString());
-                    try (ResultSet rs = p.executeQuery()) {
-                        int rank = 0, total = 0;
-                        while (rs.next()) {
-                            total++; if (rank < 5) { rank++; out.append(rank).append(". ").append(rs.getString("username")).append(" — ").append(resultText(game, rs)).append("\n"); }
-                        }
-                        if (total == 0) out.append("No submissions yet.\n");
-                        else out.append("Total players: ").append(total).append("\n");
-                    }
-                }
-            } catch (SQLException e) { throw new IllegalStateException(e); }
-        }
-        return out.toString();
-    }
+    public static String today(long chatId) { return DailyRankingService.today(chatId); }
 
     public static String statistics(long chatId) {
         var active = Database.activeGames(chatId);
