@@ -211,7 +211,12 @@ public final class Database {
         String now = BusinessTime.nowUtc().toString();
         try (Connection c = DriverManager.getConnection("jdbc:sqlite:" + PROFILE_DATABASE); PreparedStatement p = c.prepareStatement("INSERT INTO profiles(telegram_user_id,username,created_at,updated_at) VALUES(?,?,?,?)")) {
             p.setLong(1, telegramId); p.setString(2, name); p.setString(3, now); p.setString(4, now); p.executeUpdate();
-        } catch (SQLException e) { if (!e.getMessage().contains("UNIQUE")) throw new IllegalStateException(e); }
+        } catch (SQLException e) {
+            if (e.getMessage().contains("UNIQUE")) {
+                throw new IllegalArgumentException("That leaderboard name is already in use.");
+            }
+            throw new IllegalStateException(e);
+        }
     }
 
     public static void createPlayer(long chatId, long id, String name, String telegramUsername) {
