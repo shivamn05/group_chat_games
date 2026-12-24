@@ -68,7 +68,7 @@ public final class RankingService {
         }
         calculateWeekly(chatId, week);
         String leader = scalarText(chatId,"SELECT p.username FROM weekly_rankings r JOIN players p ON p.id=r.player_id WHERE r.week_start=? ORDER BY r.rank LIMIT 1",week.toString());
-        out.append("<b>🏆 <u>Weekly Summary</u> 🏆</b>\n\nTotal submissions: ").append(scalar(chatId,"SELECT COUNT(*) FROM daily_submissions WHERE puzzle_date>=? AND puzzle_date<=? AND status='valid'",week.toString(),week.plusDays(6).toString())).append("\nActive players: ").append(activePlayers).append("\nCurrent weekly leader: ").append(leader == null ? "None" : leader);
+        out.append("<b>🏆 <u>Weekly Summary</u> 🏆</b>\n\nTotal submissions: ").append(scalar(chatId,"SELECT COUNT(*) FROM daily_submissions WHERE puzzle_date>=? AND puzzle_date<=? AND status='valid'",week.toString(),week.plusDays(6).toString())).append("\nActive players: ").append(activePlayers).append("\nCurrent weekly leader: ").append(leader == null ? "None" : escapeHtml(leader));
         return out.toString();
     }
 
