@@ -36,7 +36,7 @@ A Telegram bot for collecting Wordle, Connections, Krillion, and Chainle results
 Create `.env` in the project root:
 
 ```dotenv
-API_TOKEN=your_telegram_bot_token
+TELEGRAM_BOT_TOKEN=your_telegram_bot_token
 
 WORDLE_REFERENCE_NUMBER=2004
 WORDLE_REFERENCE_DATE=2026-12-14
@@ -193,5 +193,7 @@ Tests cover parser validation, Singapore time rules, score limits, duplicate sub
 ## Deployment notes
 
 Keep the bot running continuously for scheduled Monday announcements. Restarting is safe because data is stored in SQLite and duplicate announcements are prevented per group and week.
+
+For Railway, set the service variable `TELEGRAM_BOT_TOKEN` to the bot token and use `target/group-chat-games.jar` as the start artifact. The Maven package build creates an executable, dependency-inclusive jar with `group_chat_games.Main` as its entry point.
 
 Java 17 is recommended. Java 25 may print SQLite native-access and Telegram/Jackson reflective-access warnings.
