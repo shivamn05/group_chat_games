@@ -306,11 +306,12 @@ public class GameBot extends TelegramLongPollingBot {
         if (groupChat) {
             keyboard.setKeyboard(new java.util.ArrayList<>(java.util.List.of(row("/daily", "/weekly", "/statistics"))));
             keyboard.getKeyboard().add(row("/games"));
+            keyboard.getKeyboard().add(row("🆔 Change Username"));
         } else {
             keyboard.setKeyboard(java.util.List.of(
                     row("\uD83D\uDFE9 Wordle", "\uD83D\uDFEA Connections"),
                     row("\uD83E\uDD90 Krillion", "\uD83D\uDD17 Chainle"),
-                    row("\uD83D\uDC64 My Results", "\uD83C\uDD94 Change Username"),
+                    row("\uD83D\uDC64 My Results"),
                     row("\u2699\uFE0F Help")));
         }
         try { execute(SendMessage.builder().chatId(String.valueOf(chatId)).text(text).replyMarkup(keyboard).build()); }

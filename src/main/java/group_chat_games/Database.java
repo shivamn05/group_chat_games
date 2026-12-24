@@ -261,20 +261,27 @@ public final class Database {
 
     public static void updatePlayerName(long chatId, long id, String name) {
         name = normalizeName(name);
-        initializeProfiles();
         String now = BusinessTime.nowUtc().toString();
-        try (Connection c = DriverManager.getConnection("jdbc:sqlite:" + PROFILE_DATABASE); PreparedStatement p = c.prepareStatement("UPDATE profiles SET username=?, updated_at=? WHERE telegram_user_id=?")) {
-            p.setString(1, name); p.setString(2, now); p.setLong(3, id);
-            if (p.executeUpdate() == 0) throw new IllegalArgumentException("You are not registered yet.");
-        } catch (SQLException e) { if (e.getMessage().contains("UNIQUE")) throw new IllegalArgumentException("That leaderboard name is already in use."); throw new IllegalStateException(e); }
-        syncNameToGroups(id, name);
-    }
-
-    private static void syncNameToGroups(long telegramId, String name) {
-        for (long groupChat : groupChatsForPlayer(telegramId)) {
-            try (Connection c=connect(groupChat); PreparedStatement p=c.prepareStatement("UPDATE players SET username=?, updated_at=? WHERE telegram_user_id=?")) {
-                p.setString(1,name); p.setString(2,BusinessTime.nowUtc().toString()); p.setLong(3,telegramId); p.executeUpdate();
-            } catch (SQLException e) { throw new IllegalStateException(e); }
+        try (Connection connection = connect(chatId);
+             PreparedStatement existing = connection.prepareStatement(
+                     "SELECT 1 FROM players WHERE lower(username)=lower(?) AND telegram_user_id<>?")) {
+            existing.setString(1, name);
+            existing.setLong(2, id);
+            if (existing.executeQuery().next()) {
+                throw new IllegalArgumentException("That leaderboard name is already in use in this chat.");
+            }
+        } catch (SQLException e) {
+            throw new IllegalStateException(e);
+        }
+        try (Connection connection = connect(chatId);
+             PreparedStatement update = connection.prepareStatement(
+                     "UPDATE players SET username=?, updated_at=? WHERE telegram_user_id=?")) {
+            update.setString(1, name);
+            update.setString(2, now);
+            update.setLong(3, id);
+            if (update.executeUpdate() == 0) throw new IllegalArgumentException("You are not registered in this chat.");
+        } catch (SQLException e) {
+            throw new IllegalStateException(e);
         }
     }
 
