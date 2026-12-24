@@ -260,7 +260,7 @@ public class GameBot extends TelegramLongPollingBot {
 
     private void scheduleNextAnnouncement() {
         ZonedDateTime now = ZonedDateTime.now(BusinessTime.ZONE);
-        ZonedDateTime target = now.with(DayOfWeek.SUNDAY).with(LocalTime.of(22, 0));
+        ZonedDateTime target = now.with(DayOfWeek.MONDAY).with(LocalTime.of(13, 0));
         if (!target.isAfter(now)) target = target.plusWeeks(1);
         long delayMillis = Math.max(1000, Duration.between(now, target).toMillis());
         System.out.println("Next weekly announcement scheduled for " + target);

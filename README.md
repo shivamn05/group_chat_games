@@ -7,7 +7,7 @@ A Telegram bot for collecting Wordle, Connections, Krillion, and Chainle results
 - Private copy-and-paste submissions with validation and confirmation.
 - One global player identity and historical submission per Telegram user.
 - Separate rankings and active-game settings for every group.
-- Daily top-five leaderboards, weekly rankings, and Sunday announcements.
+- Daily top-five leaderboards, weekly rankings, and Monday announcements.
 - Private personal results and public group statistics.
 
 ## Example output
@@ -75,7 +75,7 @@ Group administrators configure active games with:
 /games
 ```
 
-At least one game must remain active. Game selection is per group. Inactive games are excluded from that group’s daily leaderboards, weekly points, statistics, and Sunday announcements, but remain available for private submissions used by other groups.
+At least one game must remain active. Game selection is per group. Inactive games are excluded from that group’s daily leaderboards, weekly points, statistics, and Monday announcements, but remain available for private submissions used by other groups.
 
 The bot does not need to be a group administrator for normal operation. It needs permission to send messages. Telegram administrators are required only to change active games with `/games`. Keep Telegram privacy mode enabled; the group buttons use commands, and game results are submitted privately.
 
@@ -120,7 +120,7 @@ Private commands:
 - Wordle and Connections reset at 12:00 AM Singapore time.
 - Krillion and Chainle reset at 1:00 PM Singapore time.
 - Weeks run from Monday through Sunday.
-- Weekly announcements run every Sunday at 10:00 PM Singapore time.
+- Weekly announcements run every Monday at 1:00 PM Singapore time.
 
 ## Scoring
 
@@ -192,6 +192,6 @@ Tests cover parser validation, Singapore time rules, score limits, duplicate sub
 
 ## Deployment notes
 
-Keep the bot running continuously for scheduled Sunday announcements. Restarting is safe because data is stored in SQLite and duplicate announcements are prevented per group and week.
+Keep the bot running continuously for scheduled Monday announcements. Restarting is safe because data is stored in SQLite and duplicate announcements are prevented per group and week.
 
 Java 17 is recommended. Java 25 may print SQLite native-access and Telegram/Jackson reflective-access warnings.

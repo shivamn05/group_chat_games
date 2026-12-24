@@ -39,12 +39,9 @@ public final class BusinessTime {
 
     public static ZonedDateTime nextAnnouncement() {
         LocalDate date = today();
-        if (date.getDayOfWeek() == DayOfWeek.SUNDAY && java.time.LocalTime.now(ZONE).isBefore(java.time.LocalTime.of(22, 0))) {
-            return ZonedDateTime.of(date, java.time.LocalTime.of(22, 0), ZONE);
-        }
-        long daysUntilSunday = (DayOfWeek.SUNDAY.getValue() - date.getDayOfWeek().getValue() + 7) % 7;
-        if (daysUntilSunday == 0) daysUntilSunday = 7;
-        return ZonedDateTime.of(date.plusDays(daysUntilSunday),
-                java.time.LocalTime.of(22, 0), ZONE);
+        long daysUntilMonday = (DayOfWeek.MONDAY.getValue() - date.getDayOfWeek().getValue() + 7) % 7;
+        ZonedDateTime target = ZonedDateTime.of(date.plusDays(daysUntilMonday),
+                java.time.LocalTime.of(13, 0), ZONE);
+        return target.isAfter(ZonedDateTime.now(ZONE)) ? target : target.plusWeeks(1);
     }
 }
