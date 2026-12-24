@@ -25,11 +25,12 @@ public class GameBot extends TelegramLongPollingBot {
     private final Map<String, GameSubmission> pendingSubmissions = new ConcurrentHashMap<>();
     private final Map<String, String> expectedSubmissionGames = new ConcurrentHashMap<>();
     private final Map<Long, Long> lastRequest = new ConcurrentHashMap<>();
-    private final ScheduledExecutorService scheduler = Executors.newSingleThreadScheduledExecutor();
+    private final WeeklyAnnouncementScheduler scheduler;
 
     public GameBot(String token) {
         this.token = token;
-        scheduleNextAnnouncement();
+        this.scheduler = new WeeklyAnnouncementScheduler(this::runAnnouncementJob);
+        scheduler.start();
     }
 
     @Override
@@ -333,17 +334,9 @@ public class GameBot extends TelegramLongPollingBot {
             }
             System.out.println("Weekly announcement job completed at " + ZonedDateTime.now(BusinessTime.ZONE));
         } catch (Exception e) { System.err.println("Could not calculate weekly rankings: " + e.getMessage()); }
-        finally { scheduleNextAnnouncement(); }
+        finally { scheduler.scheduleNext(); }
     }
 
-    private void scheduleNextAnnouncement() {
-        ZonedDateTime now = ZonedDateTime.now(BusinessTime.ZONE);
-        ZonedDateTime target = now.with(DayOfWeek.MONDAY).with(LocalTime.of(13, 0));
-        if (!target.isAfter(now)) target = target.plusWeeks(1);
-        long delayMillis = Math.max(1000, Duration.between(now, target).toMillis());
-        System.out.println("Next weekly announcement scheduled for " + target);
-        scheduler.schedule(this::runAnnouncementJob, delayMillis, TimeUnit.MILLISECONDS);
-    }
 
     private String welcomeMessage() {
         return "👋 Welcome to GroupChatGameBot!\n\n" +
